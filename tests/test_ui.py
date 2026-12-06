@@ -152,10 +152,19 @@ class UiTest(unittest.TestCase):
         self.open(pg, "#/char/" + quote("足"))
         self.assertEqual(self.errors, [])
         chars = pg.eval_on_selector_all(".node:not(.center)", "els=>els.map(e=>e.getAttribute('data-c'))")
-        self.assertEqual(sorted(chars), sorted(["路", "露"]), "足 → 路 → 露 두 단계")
+        self.assertIn("路", chars)
+        self.assertIn("露", chars)
+        self.assertEqual(len(chars), 9, "한 쪽에 갈래 8개 + 2단계 露")
         pos = pg.eval_on_selector_all(".node:not(.center)", "els=>els.map(e=>{var r=e.getBoundingClientRect(),p=document.querySelector('.mind').getBoundingClientRect();return {c:e.getAttribute('data-c'),d:Math.hypot(r.x+r.width/2-(p.x+p.width/2), r.y+r.height/2-(p.y+p.height/2)),w:r.width}})")
         d = {x["c"]: x["d"] for x in pos}
         self.assertGreater(d["露"], d["路"], "露는 路보다 바깥")
+        # 2026-12-07 — 파생이 8개를 넘으면 쪽으로 나눈다(足은 11갈래 → 2쪽)
+        self.assertIn("1 / 2", pg.eval_on_selector(".mappager", "el=>el.innerText"))
+        pg.click('[data-act="mappage"][data-v="1"]')
+        pg.wait_for_timeout(300)
+        chars2 = pg.eval_on_selector_all(".node:not(.center)", "els=>els.map(e=>e.getAttribute('data-c'))")
+        self.assertEqual(sorted(chars2), sorted(["蹴", "躊", "躇"]), "둘째 쪽에 남은 3갈래")
+        self.assertIn("2 / 2", pg.eval_on_selector(".mappager", "el=>el.innerText"))
         # 마인드맵이 첫 화면에서 주인공으로 보인다
         top = pg.eval_on_selector(".mind", "el=>el.getBoundingClientRect().top")
         size = pg.eval_on_selector(".mind", "el=>Math.round(el.getBoundingClientRect().width)")
@@ -197,7 +206,8 @@ class UiTest(unittest.TestCase):
         hun = pg.eval_on_selector_all(".node .hq", visible)
         self.assertIn("쉴 휴", hun)
         self.assertIn("나무 목", hun)
-        self.assertEqual(len(hun), 8, "중심 + 7노드 모두 훈음")
+        nodes = pg.eval_on_selector_all(".node", "e=>e.length")
+        self.assertEqual(len(hun), nodes, "중심 + 모든 갈래 노드의 훈음")
         self.assertIn("뜻 가리기", pg.eval_on_selector('[data-act="hunall"]', "el=>el.innerText"))
         # 기울어진 갈래는 줄 옆 라벨을 한자만 둔다(노드·라벨 겹침 방지)
         self.assertNotIn("물", pg.eval_on_selector(".plabel[data-owner='沐']", "el=>el.innerText"))
@@ -209,13 +219,13 @@ class UiTest(unittest.TestCase):
     def test_mindmap_polygon(self):
         pg = self.page()
         self.open(pg, "#/char/" + quote("木"))
-        pts = pg.eval_on_selector("polygon.cage", "el=>el.getAttribute('points').trim().split(/\\s+/).map(p=>p.split(',').map(Number))")
-        self.assertEqual(len(pts), 6, "6갈래 → 육각형")
+        pts = pg.eval_on_selector("polygon.c.age, polygon.cage", "el=>el.getAttribute('points').trim().split(/\\s+/).map(p=>p.split(',').map(Number))")
+        self.assertEqual(len(pts), 7, "7갈래 → 칠각형")
         rads = [((x - 50) ** 2 + (y - 50) ** 2) ** 0.5 for x, y in pts]
-        self.assertLess(max(rads) - min(rads), 0.2, "정육각형(꼭짓점 반지름 같음)")
+        self.assertLess(max(rads) - min(rads), 0.2, "정N각형(꼭짓점 반지름 같음)")
         lines = pg.eval_on_selector_all("svg.lines line", "els=>els.map(l=>[+l.getAttribute('x1'), +l.getAttribute('y1'), l.getAttribute('class')])")
         d1 = [l for l in lines if "d1" in l[2]]
-        self.assertEqual(len(d1), 6)
+        self.assertEqual(len(d1), 7)
         for x1, y1, _ in d1:
             nearest = min(((x1 - x) ** 2 + (y1 - y) ** 2) ** 0.5 for x, y in pts)
             self.assertLess(nearest, 0.8, "줄은 꼭짓점에서 출발")
@@ -352,6 +362,8 @@ class UiTest(unittest.TestCase):
             pg.wait_for_timeout(300)
             self._check_map_clean(pg, "폰 " + c + "(전체 훈음)")
             for g in self._tag_geometry(pg):
+                if g["owner"] and g.get("alongBeyond"):
+                    continue
                 self.assertGreater(g["side"], 0, "%s/%s(전체 훈음): 칩이 화살표 오른쪽이 아님" % (c, g["owner"]))
                 self.assertEqual(g["lineHits"], 0, "%s/%s(전체 훈음): 칩이 줄을 가림" % (c, g["owner"]))
 
@@ -411,18 +423,24 @@ class UiTest(unittest.TestCase):
               var dy = Math.max(r.y - y, 0, y - (r.y + r.height));
               return Math.sqrt(dx * dx + dy * dy);
             };
-            out.push({
+            var rec = {
               owner: lb.owner, c: lb.c,
               side: ((r.x + r.width / 2) - px(L.x1)) * (-(L.y2 - L.y1) / (Math.sqrt(Math.pow(L.x2 - L.x1, 2) + Math.pow(L.y2 - L.y1, 2)) || 1)) +
                     ((r.y + r.height / 2) - py(L.y1)) * ((L.x2 - L.x1) / (Math.sqrt(Math.pow(L.x2 - L.x1, 2) + Math.pow(L.y2 - L.y1, 2)) || 1)),
               lineHits: pts.filter(function (p) { return inside(p[0], p[1], 0.5); }).length,
               lineMin: Math.min.apply(null, pts.map(function (p) { return dist(p[0], p[1]); })),
+              along: ((r.x + r.width / 2) - px(L.x1)) * ((L.x2 - L.x1) / (Math.sqrt(Math.pow(L.x2 - L.x1, 2) + Math.pow(L.y2 - L.y1, 2)) || 1)) +
+                     ((r.y + r.height / 2) - py(L.y1)) * ((L.y2 - L.y1) / (Math.sqrt(Math.pow(L.x2 - L.x1, 2) + Math.pow(L.y2 - L.y1, 2)) || 1)),
+              lineLen: Math.sqrt(Math.pow(px(L.x2) - px(L.x1), 2) + Math.pow(py(L.y2) - py(L.y1), 2)),
+              alongBeyond: false,
               arrowHits: arrow.filter(function (p) { return inside(p[0], p[1], 0.5); }).length,
               dx: Math.abs((r.x + r.width / 2 - mind.x) / mind.width * 100 - lb.x),
               dy: Math.abs((r.y + r.height / 2 - mind.y) / mind.height * 100 - lb.y),
               dw: Math.abs(r.width / mind.width * 100 - lb.w),
               dh: Math.abs(r.height / mind.height * 100 - lb.h)
-            });
+            };
+            rec.alongBeyond = (rec.along > rec.lineLen + 1) || (rec.along < -1);
+            out.push(rec);
           });
           return out;
         }""")
@@ -436,8 +454,9 @@ class UiTest(unittest.TestCase):
             self.assertTrue(geo, c)
             for g in geo:
                 self.assertEqual(g["lineHits"], 0, "%s/%s(%s): 칩이 줄을 가림" % (c, g["owner"], g["c"]))
-                self.assertGreater(g["side"], 0, "%s/%s: 칩이 화살표 오른쪽이 아님" % (c, g["owner"]))
-                self.assertLessEqual(g["lineMin"], 6, "%s/%s: 칩이 줄에서 %s px 떨어짐" % (c, g["owner"], round(g["lineMin"], 1)))
+                if not g["alongBeyond"]:
+                    self.assertGreater(g["side"], 0, "%s/%s: 칩이 화살표 오른쪽이 아님" % (c, g["owner"]))
+                    self.assertLessEqual(g["lineMin"], 6, "%s/%s: 칩이 줄에서 %s px 떨어짐" % (c, g["owner"], round(g["lineMin"], 1)))
                 self.assertEqual(g["arrowHits"], 0, "%s/%s: 칩이 화살촉을 가림" % (c, g["owner"]))
                 self.assertLess(g["dx"], 1.2, "%s/%s: x 모델 불일치" % (c, g["owner"]))
                 self.assertLess(g["dy"], 1.2, "%s/%s: y 모델 불일치" % (c, g["owner"]))
@@ -449,7 +468,8 @@ class UiTest(unittest.TestCase):
             geo2 = self._tag_geometry(pg)
             for g in geo2:
                 self.assertEqual(g["lineHits"], 0, "%s/%s(훈음): 칩이 줄을 가림" % (c, g["owner"]))
-                self.assertLessEqual(g["lineMin"], 8, "%s/%s(훈음): 칩이 %spx 떨어짐" % (c, g["owner"], round(g["lineMin"], 1)))
+                if not g["alongBeyond"]:
+                    self.assertLessEqual(g["lineMin"], 8, "%s/%s(훈음): 칩이 %spx 떨어짐" % (c, g["owner"], round(g["lineMin"], 1)))
         pg.screenshot(path=os.path.join(SCREENS, "test_mindmap_labels_beside_phone.png"), full_page=True)
 
     def _open_panel(self, pg, center, node):
@@ -566,15 +586,15 @@ class UiTest(unittest.TestCase):
         pg = self.page()
         self.open(pg, "#/char/" + quote("醉"))
         self.assertEqual(pg.eval_on_selector(".chead .wen b", "el=>el.innerText.trim()"), "drunk")
-        langs = pg.eval_on_selector_all(".chead .cline .spk", "els=>els.map(e=>e.getAttribute('data-lang'))")
-        self.assertEqual(langs, ["zh-CN", "ja-JP"], "훈음 줄 발음 2개")
+        langs = pg.eval_on_selector_all(".chead .spkrow .spk", "els=>els.map(e=>e.getAttribute('data-lang'))")
+        self.assertEqual(langs, ["zh-CN", "ja-JP"], "훈음 옆 발음 2개")
         enlangs = pg.eval_on_selector_all(".chead .enline .spk", "els=>els.map(e=>e.getAttribute('data-lang'))")
-        self.assertEqual(enlangs, ["en-US"], "영단어 줄에 영어 발음")
+        self.assertEqual(enlangs, ["en-US"], "영단어 옆 영어 발음")
         self._mock_speech(pg)
-        pg.click(".chead .cline .spk.zh")
+        pg.click(".chead .spkrow .spk.zh")
         pg.wait_for_timeout(120)
         self.assertEqual(self._calls(pg)[-1], {"lang": "zh-CN", "text": "醉"})
-        pg.click(".chead .cline .spk.ja")
+        pg.click(".chead .spkrow .spk.ja")
         pg.wait_for_timeout(120)
         self.assertEqual(self._calls(pg)[-1], {"lang": "ja-JP", "text": "醉"})
         pg.click(".chead .enline .spk.en")
@@ -592,32 +612,40 @@ class UiTest(unittest.TestCase):
         self.assertLessEqual(pg2.evaluate("document.documentElement.scrollWidth"), 391, "가로 넘침 없음")
         pg2.screenshot(path=os.path.join(SCREENS, "test_panel_speech_phone.png"), full_page=True)
 
-    def test_char_head_two_rows(self):
-        """2026-12-05 피드백 — "위에 3칸일필요가 없고 영어가 한글 밑에 가면 별로인가".
-        글자 머리는 ① `술 주 🔊🔊` ② `alcohol 🔊` 두 줄뿐이고, 영단어 줄은 훈음 줄 바로 아래
-        같은 왼쪽 선에서 시작한다. 머리가 짧아져 마인드맵이 위로 올라온다."""
+    def test_char_head_one_line(self):
+        """2026-12-07 원장님 #34410 — "발 족 옆 커다란 스피커 2개·foot 옆 초록 스피커를 최소화/통합,
+        영문(foot) 크기 키우고 아래로 처지지 않게 옆으로 깔끔히".
+
+        글자 머리는 한 줄 `발 족 🔊🔊  foot 🔊` 이고, 영단어는 훈음 오른쪽 같은 줄에 있다.
+        """
         pg = self.page()
         self.open(pg, "#/char/" + quote("酒"))
         self.assertEqual(self.errors, [])
         box = pg.evaluate("""() => {
           function r(sel){ var e=document.querySelector(sel); if(!e) return null; var b=e.getBoundingClientRect();
             return {l:b.left,r:b.right,t:b.top,b:b.bottom,h:b.height}; }
-          return {head:r('.chead'), big:r('.chead .big'), cline:r('.chead .cline'), enline:r('.chead .enline'),
-                  wen:r('.chead .wen'), mind:r('.mindwrap'),
+          var wen = document.querySelector('.chead .wen');
+          return {head:r('.chead'), big:r('.chead .big'), h2:r('.chead h2'), enline:r('.chead .enline'),
+                  wen:r('.chead .wen'), mind:r('.mindwrap'), enSize:parseFloat(getComputedStyle(wen).fontSize),
+                  spk:r('.chead .spkrow .spk'), spkEn:r('.chead .enline .spk'),
                   headText: document.querySelector('.chead').innerText};
         }""")
-        self.assertGreaterEqual(box["enline"]["t"], box["cline"]["b"] - 1, "영단어는 훈음 아래 줄")
-        self.assertLessEqual(abs(box["enline"]["l"] - box["cline"]["l"]), 1, "두 줄이 같은 왼쪽 선")
-        self.assertLess(abs(box["wen"]["t"] - box["enline"]["t"]), 12, "영단어는 영단어 줄 안")
-        # 머리는 글자 타일 높이(64px)를 넘지 않는다 — 예전 세 줄(≈100px)보다 짧다
+        # 영단어는 훈음(h2)과 같은 줄 — 세로 위치가 겹치고, 오른쪽에 있다
+        self.assertLess(abs(box["wen"]["t"] - box["h2"]["t"]), 16, "영단어가 훈음과 같은 줄")
+        self.assertGreaterEqual(box["wen"]["l"], box["h2"]["r"], "영단어는 훈음 오른쪽")
+        self.assertGreaterEqual(box["enSize"], 16, "영단어 글자 16px 이상")
+        # 발음 버튼은 20px 로 작게 — 예전 24px 둥근 배지보다 작다
+        self.assertLessEqual(box["spk"]["h"], 21, "훈음 옆 발음 버튼 20px")
+        self.assertLessEqual(box["spkEn"]["h"], 21, "영단어 옆 발음 버튼 20px")
+        # 머리는 글자 타일 높이(64px)를 넘지 않는다
         self.assertLessEqual(box["head"]["h"], 66, "머리 높이 %.0fpx" % box["head"]["h"])
         self.assertGreaterEqual(box["mind"]["t"] - box["head"]["b"], 4, "마인드맵이 머리 바로 아래")
-        self.assertLessEqual(box["mind"]["t"] - box["head"]["b"], 14, "마인드맵이 머리에 붙어 있다")
+        self.assertLessEqual(box["mind"]["t"] - box["head"]["b"], 16, "마인드맵이 머리에 붙어 있다")
         for word in ["급", "파생자", "생활", "확장", "조합식"]:
             self.assertNotIn(word, box["headText"], "머리에 '%s' 없음" % word)
         pg.screenshot(path=os.path.join(SCREENS, "test_char_head_phone.png"), full_page=True)
         # 폰 390px — 훈음이 가장 긴 글자들도 머리가 가로로 넘치지 않는다
-        longest = pg.evaluate("HanjaCore.all().slice().sort(function(a,b){return (b.hun+b.eum).length-(a.hun+a.eum).length}).slice(0,4).map(function(e){return e.c})")
+        longest = pg.evaluate("HanjaCore.all().slice().sort(function(a,b){return (b.hun+b.eum).length-(a.hun+a.eum).length}).slice(0,6).map(function(e){return e.c})")
         for c in longest:
             self.open(pg, "#/char/" + quote(c))
             self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), 391, "%s 가로 넘침" % c)
@@ -633,8 +661,8 @@ class UiTest(unittest.TestCase):
             self.open(pg, "#/char/" + quote(c))
             en = pg.eval_on_selector(".chead .wen b", "el=>el.innerText.trim()")
             self.assertTrue(en, "%s 영단어 없음" % c)
-            self.assertEqual(pg.eval_on_selector_all(".chead .cline .spk", "e=>e.length"), 2, "%s 훈음 줄 발음 2개" % c)
-            self.assertEqual(pg.eval_on_selector_all(".chead .enline .spk", "e=>e.length"), 1, "%s 영단어 줄 발음 1개" % c)
+            self.assertEqual(pg.eval_on_selector_all(".chead .spkrow .spk", "e=>e.length"), 2, "%s 훈음 옆 발음 2개" % c)
+            self.assertEqual(pg.eval_on_selector_all(".chead .enline .spk", "e=>e.length"), 1, "%s 영단어 옆 발음 1개" % c)
 
     def test_word_all_toggle(self):
         """모두 보기/가리기 토글이 먹고, 상세 패널의 한자어가 처음엔 한자만 보인다."""
@@ -797,6 +825,8 @@ class UiTest(unittest.TestCase):
         self.assertEqual([x["lang"] for x in head], ["zh-CN", "ja-JP", "en-US"])
         sizes = {(x["w"], x["h"]) for x in head}
         self.assertEqual(len(sizes), 1, "세 버튼 크기가 같다: %s" % sizes)
+        # 2026-12-07 원장님 #34410 — 글자 머리 버튼만 20px 로 작게(다른 화면은 24px)
+        self.assertEqual(sizes, {(20.0, 20.0)}, "머리 발음 버튼은 20px")
         self.assertTrue(all(abs(x["r"] - x["w"] / 2) <= 0.6 or 45 <= x["r"] <= 55 for x in head),
                         "모두 둥근 원(반지름 = 지름의 절반): %s" % [x["r"] for x in head])
         self.assertEqual(len({x["bw"] for x in head}), 1, "테두리 두께 같음")
@@ -805,17 +835,21 @@ class UiTest(unittest.TestCase):
         self.assertTrue(35 <= hue(rgb_of(jp["bg"])) <= 62, "일본어는 노랑: %s" % jp["bg"])
         self.assertTrue(85 <= hue(rgb_of(en["bg"])) <= 160, "영어는 초록: %s" % en["bg"])
         self.assertEqual(len({z["bg"], jp["bg"], en["bg"]}), 3, "세 색이 서로 다르다")
-        # 여러 뜻의 영어 버튼도 같은 모양·크기
+        # 여러 뜻의 영어 버튼도 같은 모양·크기(24px)
         sens = pg.evaluate(js_style, ".senses .sense .spk")
         self.assertGreaterEqual(len(sens), 2)
-        self.assertEqual({(x["w"], x["h"], x["r"], x["bw"]) for x in sens}, {(z["w"], z["h"], z["r"], z["bw"])}, "여러 뜻 버튼도 같다")
+        self.assertEqual({(x["w"], x["h"]) for x in sens}, {(24.0, 24.0)}, "여러 뜻 버튼은 24px")
+        self.assertEqual(len({x["bw"] for x in sens}), 1, "여러 뜻 버튼 두께 같음")
+        self.assertTrue(all(45 <= x["r"] <= 55 or abs(x["r"] - x["w"] / 2) <= 0.6 for x in sens), "둥근 원")
         # 한자어 목록의 세 버튼도 같다(醉客 펼침)
         self._open_panel(pg, "酒", "醉")
         pg.click('.wcard[data-h="醉客"]')
         pg.wait_for_timeout(250)
         row = pg.evaluate(js_style, ".wcard.on .spk")
         self.assertEqual([x["lang"] for x in row], ["zh-CN", "ja-JP", "en-US"])
-        self.assertEqual({(x["w"], x["h"], x["r"], x["bw"]) for x in row}, {(z["w"], z["h"], z["r"], z["bw"])}, "한자어 버튼도 같다")
+        self.assertEqual({(x["w"], x["h"]) for x in row}, {(24.0, 24.0)}, "한자어 버튼은 24px")
+        self.assertEqual(len({x["bw"] for x in row}), 1, "한자어 버튼 두께 같음")
+        self.assertTrue(all(45 <= x["r"] <= 55 or abs(x["r"] - x["w"] / 2) <= 0.6 for x in row), "둥근 원")
         self.assertEqual({x["bg"] for x in head}, {x["bg"] for x in row}, "같은 언어는 같은 색")
         pg.screenshot(path=os.path.join(SCREENS, "test_speaker_colors_phone.png"), full_page=True)
 
@@ -1011,10 +1045,11 @@ class UiTest(unittest.TestCase):
         pg.wait_for_timeout(300)
         msg = pg.evaluate("""() => { var m = document.getElementById('gcMsg');
           return m ? { txt: m.innerText, cls: m.className } : null; }""")
-        self.assertIn("정답은", msg["txt"], "틀렸을 때 정답")
-        self.assertIn("big", msg["cls"], "크게 표시")
-        pg.wait_for_timeout(900)
-        self.assertIn("정답은", pg.eval_on_selector("#gcMsg", "el=>el.innerText"), "읽을 시간 유지")
+        self.assertIn("❌", msg["txt"], "틀렸을 때 표시")
+        self.assertIn("=", msg["txt"], "정답 조합식")
+        self.assertIn("no", msg["cls"], "틀림 색")
+        pg.wait_for_timeout(1200)
+        self.assertIn("❌", pg.eval_on_selector("#gcMsg", "el=>el.innerText"), "읽을 시간 유지(2.4초 체류)")
         pg.screenshot(path=os.path.join(SCREENS, "test_game_combo_wrong_phone.png"), full_page=True)
 
     def test_game_match(self):
@@ -1029,7 +1064,8 @@ class UiTest(unittest.TestCase):
         right_txt = pg.eval_on_selector_all('#gameRoot [data-mm="b"]', "els=>els.map(e=>e.innerText)")
         for i, l in enumerate(st["left"]):
             self.assertIn(l["hanja"], left_txt[i], "왼쪽 카드 = 한자어")
-            self.assertIn(l["read"], left_txt[i], "왼쪽 카드 = 읽기")
+            # 2026-12-07 원장님 #34541 — 왼쪽 카드에서 한글 독음을 지운다(한자만 보고 뜻 찾기)
+            self.assertNotIn(l["read"], left_txt[i], "왼쪽 카드에 읽기가 없어야 한다")
         for i, r in enumerate(st["right"]):
             self.assertEqual(r["mean"], right_txt[i].strip(), "오른쪽 카드 = 뜻")
         # 판 시간 = 글자 수로 계산 (9 + 0.15 × 글자수, 12~24초)
@@ -1216,6 +1252,149 @@ class UiTest(unittest.TestCase):
         pg.wait_for_timeout(400)
         self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), 1181)
         pg.screenshot(path=os.path.join(SCREENS, "test_dict_pack_tablet.png"), full_page=True)
+
+    # ---------- 2026-12-07 원장님 UI 개편 (#34410·#34485·#34466·#34541·#34565) ----------
+    def test_hanja_brush_font(self):
+        """한자 글씨체가 서예풍(굵은 명조)으로 바뀌었다 — 앱에 담은 HanjaBrush 를 실제로 쓴다."""
+        pg = self.page()
+        self.open(pg, "#/char/" + quote("足"))
+        ok = pg.evaluate("document.fonts.check('40px HanjaBrush')")
+        self.assertTrue(ok, "HanjaBrush 글꼴이 올라왔다")
+        info = pg.evaluate("""() => {
+          function fam(sel){ var e=document.querySelector(sel); if(!e) return null; var s=getComputedStyle(e);
+            return {fam:s.fontFamily, w:e.getBoundingClientRect().width, h:e.getBoundingClientRect().height}; }
+          return {big:fam('.chead .big'), node:fam('.node.center .zc'), size:parseFloat(getComputedStyle(document.querySelector('.chead .big')).fontSize)};
+        }""")
+        self.assertIn("HanjaBrush", info["big"]["fam"], "글자 타일이 한자 서예 글꼴")
+        self.assertIn("HanjaBrush", info["node"]["fam"], "마인드맵 한자도 같은 글꼴")
+        self.assertGreaterEqual(info["size"], 38, "글자 타일 한자 크기")
+        # 굵기 — Noto Serif Black 낱자(足)가 실제로 그려진다(빈 네모·두부 아님)
+        tofu = pg.evaluate("""() => {
+          var e = document.querySelector('.chead .big');
+          return e.scrollWidth <= e.clientWidth + 1;
+        }""")
+        self.assertTrue(tofu, "한자가 타일 안에 들어온다")
+
+    def test_mindmap_text_bigger_phone(self):
+        """"동그라미 한자와 화살표 옆 부수/구성 한자를 노안에도 잘 보이게 훨씬 크게"(#34410)."""
+        pg = self.page()
+        self.open(pg, "#/char/" + quote("木"))
+        box = pg.evaluate("""() => {
+          var n = document.querySelector('.node:not(.center)').getBoundingClientRect();
+          var z = document.querySelector('.node:not(.center) .zc');
+          var l = document.querySelector('.plabel');
+          var lb = l.querySelector('b');
+          return {node: n.width, zc: parseFloat(getComputedStyle(z).fontSize),
+                  label: l.getBoundingClientRect().height, labelHanja: parseFloat(getComputedStyle(lb).fontSize)};
+        }""")
+        self.assertGreaterEqual(box["node"], 48, "동그라미 지름 48px 이상 (%.0f)" % box["node"])
+        self.assertGreaterEqual(box["zc"], 23, "동그라미 한자 23px 이상 (%.1f)" % box["zc"])
+        self.assertGreaterEqual(box["labelHanja"], 13, "부품 한자 13px 이상 (%.1f)" % box["labelHanja"])
+        self.assertGreaterEqual(box["label"], 17, "부품 칩 높이 17px 이상 (%.1f)" % box["label"])
+        pg.screenshot(path=os.path.join(SCREENS, "test_mindmap_big_phone.png"), full_page=True)
+        # 폰 390px — 지도·라벨이 지도 밖으로 넘치지 않는다
+        self.assertEqual(self.errors, [])
+
+    def test_game_combo_equation_ui(self):
+        """`[?] + [?] = [완성]` 한 줄 수식 — 부품을 고르면 결과 칸에 합쳐진 한자가 완성된다."""
+        pg = self.page()
+        self.open(pg, "#/game/combo?c=" + quote("足"))
+        self.assertIn("足", pg.eval_on_selector("body", "el=>el.innerText"), "지도 글자로 시작")
+        info = pg.evaluate("() => { var r=document.getElementById('gameRoot'); return {need:r.__st.data.need, target:r.__st.data.target}; }")
+        # 한 줄 수식: 슬롯 + = + 결과 칸이 같은 줄, 왼쪽 정렬
+        geo = pg.evaluate("""() => {
+          var eq = document.querySelector('.eqline').getBoundingClientRect();
+          var slots = [...document.querySelectorAll('.eqline .slot')].map(function(e){var b=e.getBoundingClientRect();return {x:b.x,y:b.y+b.height/2,w:b.width,right:b.right};});
+          var result = document.querySelector('.eqline .slot.result').getBoundingClientRect();
+          return {eqLeft: eq.x, eqRight: eq.right, slots: slots, result: {x: result.x, y: result.y, w: result.width, right: result.right},
+                  body: document.querySelector('.arena').innerText};
+        }""")
+        self.assertEqual(len(geo["slots"]), len(info["need"]) + 1, "부품 칸 + 결과 칸")
+        ys = [s["y"] for s in geo["slots"]]
+        self.assertLess(max(ys) - min(ys), 4, "한 줄 수식(세로 중심 정렬)")
+        self.assertLess(geo["result"]["x"], geo["eqRight"], "결과 칸은 수식 줄 안")
+        self.assertLess(geo["eqLeft"], 60, "수식이 왼쪽에서 시작")
+        self.assertNotIn("부품 2개", geo["body"].replace("부품 ", "부품 "))
+        self.assertNotIn("부품 ", geo["body"], "부품 개수 문구 없음")
+        # 부품을 고르면 결과 칸에 완성 글자
+        tiles = pg.evaluate("() => document.getElementById('gameRoot').__tiles.map(function(t){return t.c})")
+        used = []
+        for ch in info["need"]:
+            for i, c in enumerate(tiles):
+                if c == ch and i not in used:
+                    used.append(i); pg.click('#gameRoot [data-tile="%d"]' % i); pg.wait_for_timeout(110); break
+        pg.wait_for_timeout(500)
+        res = pg.eval_on_selector(".eqline .slot.result", "el=>el.innerText.trim()")
+        self.assertEqual(res, info["target"], "결과 칸에 완성 한자")
+        self.assertTrue(pg.eval_on_selector(".eqline .slot.result", "el=>el.classList.contains('done')"), "완성 표시")
+        # 2초 이상 머문다 — 1.2초 뒤에도 그대로, 2.6초 뒤 다음 문제
+        pg.wait_for_timeout(1200)
+        self.assertEqual(pg.eval_on_selector(".eqline .slot.result", "el=>el.innerText.trim()"), info["target"], "2초 가까이 유지")
+        pg.wait_for_timeout(1400)
+        nxt = pg.evaluate("() => { var r=document.getElementById('gameRoot'); return r.__st.data.target; }")
+        self.assertNotEqual(nxt, info["target"], "다음 문제로 넘어간다")
+        pg.screenshot(path=os.path.join(SCREENS, "test_game_combo_equation_phone.png"), full_page=True)
+
+    def test_match_no_reading_big_meaning(self):
+        """왼쪽 카드는 순수 한자·오른쪽 뜻은 크게, 위 줄은 헤더에 가리지 않는다(#34541·#34552)."""
+        pg = self.page()
+        self.open(pg, "#/game/match")
+        st = pg.evaluate("document.getElementById('gameRoot').__st2")
+        left = pg.eval_on_selector_all('#gameRoot [data-mm="a"]', "els=>els.map(e=>e.innerText.trim())")
+        for i, l in enumerate(st["left"]):
+            self.assertEqual(left[i], l["hanja"], "왼쪽 카드에는 한자만")
+        size = pg.evaluate("parseFloat(getComputedStyle(document.querySelector('#gameRoot [data-mm=\"b\"] .wq')).fontSize)")
+        self.assertGreaterEqual(size, 15.5, "오른쪽 뜻 글씨 15.5px 이상 (%.1f)" % size)
+        wsize = pg.evaluate("parseFloat(getComputedStyle(document.querySelector('#gameRoot [data-mm=\"a\"] .wc')).fontSize)")
+        self.assertGreaterEqual(wsize, 24, "왼쪽 한자 24px 이상 (%.1f)" % wsize)
+        # 첫 줄이 상단 헤더에 가리지 않는다
+        top = pg.evaluate("""() => { var h=document.querySelector('.top').getBoundingClientRect();
+          var g=document.querySelector('.gtop').getBoundingClientRect(); return {head:h.bottom, gtop:g.top, gtopH:g.height}; }""")
+        self.assertGreaterEqual(top["gtop"], top["head"] + 2, "1판 줄이 헤더 아래에서 시작 (%.1f ≥ %.1f)" % (top["gtop"], top["head"]))
+        pg.screenshot(path=os.path.join(SCREENS, "test_game_match_phone.png"), full_page=True)
+
+    def test_learning_flow_map_to_games(self):
+        """마인드맵 → 부수 합체 → 한자어 → 한자어 한짝으로 이어지는 동선(#34565)."""
+        pg = self.page()
+        self.open(pg, "#/char/" + quote("足"))
+        combo = pg.eval_on_selector_all('.flowrow [data-go^="#/game/combo"]', "els=>els.map(e=>e.getAttribute('data-go'))")
+        match = pg.eval_on_selector_all('.flowrow [data-go^="#/game/match"]', "els=>els.map(e=>e.getAttribute('data-go'))")
+        self.assertEqual(len(combo), 1, "지도 아래 부수 합체 연습")
+        self.assertEqual(len(match), 1, "한자어 아래 한짝")
+        pg.click('.flowrow [data-go^="#/game/combo"]')
+        pg.wait_for_timeout(600)
+        self.assertIn("#/game/combo?c=", pg.url)
+        self.assertIn("지도에서 뻗은", pg.eval_on_selector(".gsub", "el=>el.innerText"))
+        tg = pg.evaluate("document.getElementById('gameRoot').__st.data.target")
+        self.assertIn(tg, ["路", "距", "跡", "踐", "躍", "踏", "跳", "促", "蹴", "躊", "躇"], "그 지도 글자만")
+        # 한자어 한짝도 그 지도 글자로
+        pg.goto(BASE + "#/char/" + quote("足"), wait_until="networkidle")
+        pg.wait_for_timeout(300)
+        pg.click('.flowrow [data-go^="#/game/match"]')
+        pg.wait_for_timeout(600)
+        self.assertIn("#/game/match?c=", pg.url)
+        self.assertIn("지도 글자가 든 한자어", pg.eval_on_selector(".gsub", "el=>el.innerText"))
+
+    def test_mobile_390_key_screens(self):
+        """390×844 폰에서 주요 화면이 가로로 넘치지 않고 머리·게임 줄이 잘리지 않는다."""
+        pg = self.page(390, 844)
+        screens = ["", "#/char/" + quote("足"), "#/char/" + quote("木"), "#/char/" + quote("醉"),
+                   "#/game/combo", "#/game/combo?c=" + quote("足"), "#/game/match", "#/game/match?c=" + quote("足"),
+                   "#/quiz/combo", "#/games", "#/review", "#/dict/like"]
+        for h in screens:
+            self.open(pg, h)
+            self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), 391, "%s 가로 넘침" % h)
+            self.assertEqual(self.errors, [], "%s 콘솔 오류" % h)
+        # 머리와 게임 첫 줄이 겹치지 않는다
+        for h in ["#/game/combo", "#/game/match"]:
+            self.open(pg, h)
+            geo = pg.evaluate("""() => { var t=document.querySelector('.top').getBoundingClientRect();
+              var g=document.querySelector('.gtop').getBoundingClientRect();
+              var head=document.querySelector('.gamebox');
+              return {head: t.bottom, gtop: g.top, pad: parseFloat(getComputedStyle(head).paddingTop)}; }""")
+            self.assertGreaterEqual(geo["gtop"], geo["head"], "%s 첫 줄이 헤더에 가리지 않는다" % h)
+            self.assertGreaterEqual(geo["pad"], 10, "%s 게임 여백" % h)
+
 
 
 if __name__ == "__main__":

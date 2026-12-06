@@ -5,7 +5,7 @@
   var app = document.getElementById("app");
   var toastEl = document.getElementById("toast");
 
-  var ui = { mapRole: "all", branch: null, quiz: null, stopGame: null, reveal: {}, showHun: false, wordOpen: {}, wordAll: false, packPick: "" };
+  var ui = { mapRole: "all", mapPage: 0, branch: null, quiz: null, stopGame: null, reveal: {}, showHun: false, wordOpen: {}, wordAll: false, packPick: "" };
 
   /* ---------- 작은 도구 ---------- */
   function esc(s) {
@@ -379,11 +379,16 @@
     var roleTabs = [["all", "전체 " + kids.length], ["뜻", "뜻으로 " + (counts["뜻"] || 0)], ["소리", "소리로 " + (counts["소리"] || 0)]].map(function (r) {
       return '<button class="fchip' + (ui.mapRole === r[0] ? " on" : "") + '" data-act="maprole" data-v="' + r[0] + '">' + r[1] + "</button>";
     }).join("");
+    var lay = C.mindLayout(c, ui.mapRole, isRevealed, ui.mapPage);
+    if (lay && lay.page !== ui.mapPage) ui.mapPage = lay.page;
     var bar = '<div class="mindbar">' + roleTabs +
       '<button class="fchip hunall' + (ui.showHun ? " on" : "") + '" data-act="hunall">' + (ui.showHun ? "뜻 가리기" : "뜻 모두 보기") + "</button>" +
-      '<span class="lg"><i class="dot" style="background:var(--mean)"></i>뜻 <i class="dot" style="background:var(--sound)"></i>소리</span></div>';
-
-    var lay = C.mindLayout(c, ui.mapRole, isRevealed);
+      '<span class="lg"><i class="dot" style="background:var(--mean)"></i>뜻 <i class="dot" style="background:var(--sound)"></i>소리</span></div>' +
+      (lay && lay.pages > 1
+        ? '<div class="mappager"><button class="pgb" data-act="mappage" data-v="-1" aria-label="이전 갈래"' + (lay.page <= 0 ? " disabled" : "") + '>‹</button>' +
+          '<b>' + (lay.page + 1) + " / " + lay.pages + '</b><span class="pgt">' + lay.totalBranches + '갈래</span>' +
+          '<button class="pgb" data-act="mappage" data-v="1" aria-label="다음 갈래"' + (lay.page >= lay.pages - 1 ? " disabled" : "") + '>›</button></div>'
+        : "");
     if (!lay) {
       return '<div class="mindwrap">' + bar +
         '<div class="mindempty">이 역할로 뻗은 글자가 아직 없어요. 다른 칩을 눌러 보세요.</div></div>';
@@ -414,7 +419,7 @@
     var ce = C.entry(c) || { hun: C.glossOf(c)[0], eum: C.glossOf(c)[1] };
     var sparse = lay.center.branches <= 2 ? " sparse" : "";
     return '<div class="mindwrap' + sparse + '">' + bar +
-      '<div class="mind" data-center="' + c + '">' +
+      '<div class="mind" data-center="' + c + '" style="--msc:' + (lay.scale || 1) + '">' +
       '<svg class="lines" viewBox="0 0 100 100" preserveAspectRatio="none">' +
       '<polygon class="cage" points="' + pts + '"/>' + lines + arrows + "</svg>" +
       '<button class="node center' + (isRevealed(c) ? " revealed" : "") + '" data-act="center" data-c="' + c + '" aria-label="' + c + '">' +
@@ -456,8 +461,8 @@
     /* 패널 머리도 두 줄 — ① 훈음 + 🔊🔊 ② 영단어 + 🔊 (2026-12-05 "위에 3칸일 필요가 없고") */
     return '<div class="panel">' +
       (isBranch ? '<div class="ph"><span class="pc">' + e.c + "</span>" +
-        '<div class="pmeta"><div class="pn">' + esc(e.hun + " " + e.eum) + spkPair(e.c) + "</div>" +
-        '<div class="pen">' + enBlock(charEn(e.c)) + "</div></div>" +
+        '<div class="pmeta"><div class="pn">' + esc(e.hun + " " + e.eum) + spkPair(e.c) +
+        '<span class="pen">' + enBlock(charEn(e.c)) + "</span></div></div>" +
         '<button class="close" data-act="closepanel" aria-label="닫기">✕</button></div>' : "") +
       sensesHTML(e.c) +
       (roleChips ? '<div class="how">' + roleChips + '<span class="eq">' + esc(C.formulaOf(e)) + "</span><span class=\"op\">=</span><span class=\"eq\">" + e.c + "</span></div>" : "") +
@@ -466,6 +471,8 @@
       (e.fun ? '<div class="funbox">' + doodleHTML + "<b>😆 이렇게 외우면 안 잊는다</b><p>" + esc(e.fun) + "</p></div>" : "") +
       (e.tip ? '<p class="ptip">💡 ' + esc(e.tip) + "</p>" : "") +
       (ws.length ? '<div class="whead"><div><h3>이 글자가 들어간 한자어</h3><p>한자만 보고 먼저 읽어 보세요 — 누르면 음·뜻이 열려요</p></div>' + wordToggleHTML() + "</div>" + wordListHTML(ws) : "") +
+      (ws.length ? '<div class="flowrow"><span class="lab">배운 한자어로</span>' +
+        '<button class="flowbtn" data-act="goto" data-go="#/game/match?c=' + encodeURIComponent(c) + '">🀄 한자어 한짝 ›</button></div>' : "") +
       nextChips +
       '<div class="prow">' +
       '<button class="btn sm' + (learned ? " ok" : " soft") + '" data-act="learn" data-c="' + e.c + '">' + (learned ? "✓ 익힘" : "익혔어요") + "</button>" +
@@ -489,8 +496,7 @@
       '<div class="shell detail">' +
       '<div class="chhead"><div class="big">' + c + "</div>" +
       '<div class="cmeta"><div class="cline"><h2>' + esc(mm.center.hun + " " + mm.center.eum) + "</h2>" +
-      spkPair(c) + "</div>" +
-      '<div class="enline">' + enBlock(charEn(c)) + "</div>" +
+      spkPair(c) + '<span class="enline">' + enBlock(charEn(c)) + "</span></div>" +
       '<div class="he">소리글자(성부) 트랙 · ' + mm.branches.length + "글자</div>" +
       '<div class="tags"><span class="chip sound">소리만 빌려 줌</span>' +
       (e ? '<span class="chip acc">' + e.g + "급</span>" : '<span class="chip">부품 낱자</span>') + "</div></div></div>" +
@@ -512,22 +518,26 @@
     if (!e) { app.innerHTML = topbar("글자를 찾을 수 없어요", { back: true }) + '<div class="shell"><div class="empty">없는 글자예요.</div></div>'; return; }
     var hub = C.hubChildren(c, "all");
     var parent = C.parentOf(c);
+    /* 학습 동선(2026-12-07 원장님 #34565) — 마인드맵을 본 뒤 그 글자들로 바로 부수 합체 연습 */
+    var flow = hub.length
+      ? '<div class="flowrow map"><span class="lab">방금 본 ' + (hub.length > 1 ? hub.length + "글자" : "글자") + "로</span>" +
+        '<button class="flowbtn" data-act="goto" data-go="#/game/combo?c=' + encodeURIComponent(c) + '">🧩 부수 합체 연습 ›</button></div>'
+      : "";
     app.innerHTML =
       topbar(e.c + " " + e.hun + " " + e.eum, { back: true }) +
       '<div class="shell detail">' +
-      /* 글자 머리는 두 줄 — ① `술 주 🔊🔊` ② `alcohol 🔊`.
-         급수·종류·주제(7급 · 파생자 · 생활·도구)와 확장·소리글자·② 조합식 칩은 걷어 냈다:
-         급수는 홈 카드·급수 필터에, 확장 수는 마인드맵 위 `전체 5` 필터에, ② 조합식은 홈 5단계 루프에 있다.
-         (2026-12-05 피드백 "위에 3칸일필요가 없고 영어가 한글 밑에 가면 별로인가" —
-          예전 3줄: 훈음+영어 / 급·종류·주제 / 확장·소리글자·② 조합식 칩) */
+      /* 글자 머리는 한 줄 — `발 족 🔊🔊  foot 🔊`.
+         2026-12-07 원장님 지시(#34410) "발 족 옆 커다란 스피커 아이콘 2개·foot 옆 초록 스피커를
+         최소화/통합하고, 영문을 크게 키워 바로 옆에 깔끔히" → 두 줄을 한 줄로 합치고
+         발음 버튼을 작게(20px) 줄였으며 영단어를 17px 로 키워 오른쪽에 붙였다. */
       '<div class="chead">' +
       '<div class="big">' + e.c + "</div>" +
       '<div class="cmeta"><div class="cline"><h2>' + esc(e.hun + " " + e.eum) + "</h2>" +
-      spkPair(e.c) + "</div>" +
-      '<div class="enline">' + enBlock(charEn(e.c)) + "</div>" +
+      spkPair(e.c) + '<span class="enline">' + enBlock(charEn(e.c)) + "</span></div>" +
       "</div></div>" +
 
       (hub.length ? mindmapHTML(c) : "") +
+      flow +
       (!hub.length && parent ? '<button class="upnote" data-act="char" data-c="' + parent + '">🧩 <b>' + parent + "</b>에서 뻗어 나온 글자예요 · " + parent + " 지도 보기 ›</button>" : "") +
       panelHTML(ui.branch || c) +
       "</div>";
@@ -777,16 +787,25 @@
       '<button class="storycard" data-act="goto" data-go="#/stories"><span class="tag">오늘의 썰</span><h4>' + esc(C.stories()[0].title) + "</h4><p>" + esc(C.stories()[0].body.slice(0, 76)) + "…</p></button>" +
       "</div>";
   }
-  function viewGameCombo() {
-    app.innerHTML = topbar("🧩 부수 합체", { back: true }) + '<div class="shell gamebox"><div id="gameRoot"></div></div>';
+  function viewGameCombo(byChar) {
+    var chars = mapChars(byChar);
+    var ce = byChar ? C.entry(byChar) : null;
+    app.innerHTML = topbar("🧩 부수 합체" + (ce ? " · " + ce.c : ""), { back: true }) +
+      '<div class="shell gamebox">' + (ce ? '<p class="gsub">' + ce.c + " 지도에서 뻗은 " + (chars.length - 1) + "글자로 연습해요</p>" : "") +
+      '<div id="gameRoot"></div></div>';
     var root = document.getElementById("gameRoot");
     ui.stopGame = window.HanjaGames.combo(root, {
+      chars: chars,
       onLeave: function () { location.hash = "#/games"; },
       onFinish: function (st) { if (st.solved.length) toast("합체한 글자 " + st.solved.length + "개!", "ok"); }
     }).stop;
   }
-  function viewGameMatch() {
-    app.innerHTML = topbar("🀄 한자어 한짝", { back: true }) + '<div class="shell gamebox"><div id="gameRoot"></div></div>';
+  function viewGameMatch(byChar) {
+    var chars = mapChars(byChar);
+    var ce = byChar ? C.entry(byChar) : null;
+    app.innerHTML = topbar("🀄 한자어 한짝" + (ce ? " · " + ce.c : ""), { back: true }) +
+      '<div class="shell gamebox">' + (ce ? '<p class="gsub">' + ce.c + " 지도 글자가 든 한자어로 짝을 맞춰요</p>" : "") +
+      '<div id="gameRoot"></div></div>';
     var root = document.getElementById("gameRoot");
     /* 한 번 더 — 새 판을 같은 자리에 다시 연다. 예전 게임의 타이머는 stop()으로 반드시 끊는다 */
     function start() {
@@ -794,6 +813,7 @@
       root.innerHTML = "";
       ui.stopGame = window.HanjaGames.match(root, {
         pairs: 6,
+        chars: chars,
         onRestart: start,
         onLeave: function () { location.hash = "#/games"; }
       }).stop;
@@ -1210,12 +1230,33 @@
   }
 
   /* ---------- 라우터 ---------- */
+  function queryObj(s) {
+    var out = {};
+    (s || "").split("&").forEach(function (kv) {
+      if (!kv) return;
+      var i = kv.indexOf("=");
+      var k = i < 0 ? kv : kv.slice(0, i), v = i < 0 ? "" : kv.slice(i + 1);
+      out[decodeURIComponent(k)] = decodeURIComponent(v);
+    });
+    return out;
+  }
+  /* 게임에 넘길 글자 목록 — `?c=足` 이면 그 지도에서 뻗은 글자 전부(2026-12-07 학습 동선). */
+  function mapChars(c) {
+    if (!c || !C.entry(c)) return null;
+    var out = [c];
+    C.hubChildren(c, "all").forEach(function (k) { if (out.indexOf(k.c) < 0) out.push(k.c); });
+    return out;
+  }
   function route() {
     clearQuizAuto();
     /* 누적오답 화면은 해시 없이 그 자리에 그리는 화면 — 다른 곳으로 이동하면 깨끗이 닫는다 */
     ui.review = null;
     if (ui.stopGame) { try { ui.stopGame(); } catch (e) { } ui.stopGame = null; }
     var h = (location.hash || "#/").replace(/^#\/?/, "");
+    var qs = "";
+    var qi = h.indexOf("?");
+    if (qi >= 0) { qs = h.slice(qi + 1); h = h.slice(0, qi); }
+    var query = queryObj(qs);
     var p = h.split("/").filter(Boolean);
     if (!p.length) return viewHome();
     switch (p[0]) {
@@ -1227,8 +1268,8 @@
         return viewHome();
       case "games": return viewGames();
       case "game":
-        if (p[1] === "combo") return viewGameCombo();
-        if (p[1] === "match") return viewGameMatch();
+        if (p[1] === "combo") return viewGameCombo(query.c || "");
+        if (p[1] === "match") return viewGameMatch(query.c || "");
         return viewGames();
       case "stories": return viewStories();
       case "dict": return viewDict(p[1] || "like", p[2] ? decodeURIComponent(p[2]) : "");
@@ -1340,7 +1381,7 @@
         window.scrollTo({ top: 0, behavior: "smooth" }); break;
       case "kind": S.settings({ kind: el.getAttribute("data-v") }); render({ keepScroll: true }); break;
       case "theme": S.settings({ theme: el.getAttribute("data-v") }); render({ keepScroll: true }); break;
-      case "char": ui.branch = null; location.hash = "#/char/" + encodeURIComponent(el.getAttribute("data-c")); break;
+      case "char": ui.branch = null; ui.mapPage = 0; location.hash = "#/char/" + encodeURIComponent(el.getAttribute("data-c")); break;
       case "sound": ui.branch = null; location.hash = "#/sound/" + encodeURIComponent(el.getAttribute("data-c")); break;
       case "branch": {
         var bc = el.getAttribute("data-c");
@@ -1374,7 +1415,13 @@
         ui.wordOpen = {};
         render({ keepScroll: true });
         break;
-      case "maprole": ui.mapRole = el.getAttribute("data-v"); render({ keepScroll: true }); break;
+      case "maprole": ui.mapRole = el.getAttribute("data-v"); ui.mapPage = 0; render({ keepScroll: true }); break;
+      case "mappage": {
+        var d = Number(el.getAttribute("data-v")) || 0;
+        ui.mapPage = Math.max(0, (ui.mapPage || 0) + d);
+        render({ keepScroll: true });
+        break;
+      }
       case "learn":
         S.learn(el.getAttribute("data-c"));
         toast("익혔어요! 복습 일정에 넣었습니다", "ok");
@@ -1463,7 +1510,7 @@
     el.click();
   });
 
-  window.addEventListener("hashchange", function () { ui.branch = null; ui.mapRole = "all"; ui.reveal = {}; ui.wordOpen = {}; ui.wordAll = false; route(); });
+  window.addEventListener("hashchange", function () { ui.branch = null; ui.mapRole = "all"; ui.mapPage = 0; ui.reveal = {}; ui.wordOpen = {}; ui.wordAll = false; route(); });
   window.__hanjaUI = ui;   // 검사 도구가 현재 문제·화면 상태를 읽는 통로(앱 동작에는 쓰지 않음)
   if (!location.hash) location.hash = "#/";
   route();

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """핵심 로직 검사 — 급수 필터 · 마인드맵 · 조합식 문제 · 문맥 문제 · 복습 일정."""
+import json
 import os
 import sys
 import unittest
@@ -80,7 +81,11 @@ class CoreTest(unittest.TestCase):
         self.assertEqual(lab["depth"], 2)
 
     def test_polygon_vertices_and_line_starts(self):
-        for center, n in [("足", 4), ("門", 3), ("木", 6), ("酒", 5), ("日", 5)]:
+        """가운데 다각형은 갈래 수만큼의 정N각형이고, 줄은 꼭짓점에서 정확히 출발한다.
+
+        2026-12-07 — 갈래가 8개를 넘으면 한 판에 8개씩 나눠 그린다(쪽 넘김).
+        """
+        for center, n in [("足", 8), ("門", 3), ("木", 7), ("酒", 5), ("日", 8)]:
             lay = j(self.ctx, "HanjaCore.mindLayout('%s')" % center)
             self.assertEqual(len(lay["center"]["poly"]), n, "%s: %d각형" % (center, n))
             verts = {(round(p["x"], 1), round(p["y"], 1)) for p in lay["center"]["poly"]}
@@ -144,7 +149,11 @@ class CoreTest(unittest.TestCase):
         return abs(nx) * lb["w"] / 2 + abs(ny) * lb["h"] / 2
 
     def test_layout_tag_beside_own_line(self):
-        """부품 칩이 줄 위를 덮지 않고, 줄 바로 옆에 붙어 있다."""
+        """부품 칩이 줄 위를 덮지 않고, 줄 바로 옆(또는 자식 동그라미 바깥)에 붙어 있다.
+
+        2026-12-07 — 갈래가 늘어 자리가 모자라면 칩을 줄 바로 옆에 두거나,
+        화살표를 그대로 이어 간 자식 바깥에 둔다. 어느 쪽이든 줄·화살촉을 가리지 않는다.
+        """
         centers = j(self.ctx, "HanjaCore.all().filter(function(e){return HanjaCore.hubChildren(e.c,'all').length>0}).map(function(e){return e.c})")
         checked = 0
         for c in centers:
@@ -158,11 +167,19 @@ class CoreTest(unittest.TestCase):
                     D = (dx * dx + dy * dy) ** 0.5 or 1
                     ux, uy = dx / D, dy / D
                     d = abs((lb["x"] - L["x1"]) * -uy + (lb["y"] - L["y1"]) * ux)
+                    along = (lb["x"] - L["x1"]) * ux + (lb["y"] - L["y1"]) * uy
                     sup = self._tag_support(lb, ux, uy)
-                    self.assertGreaterEqual(d, sup - 0.15,
-                        "%s/%s(%s): 칩이 줄을 덮음 d=%.2f sup=%.2f" % (c, lb["owner"], lb["c"], d, sup))
-                    self.assertLessEqual(d, sup + 1.2,
-                        "%s/%s(%s): 칩이 줄에서 떨어짐 d=%.2f sup=%.2f" % (c, lb["owner"], lb["c"], d, sup))
+                    if along > D + 0.5:
+                        # 자식 동그라미 바깥 — 줄이 끝난 뒤라 덮을 줄이 없다
+                        self.assertGreaterEqual(along - D, sup - 0.15, "%s/%s(%s): 칩이 줄 끝에 걸림" % (c, lb["owner"], lb["c"]))
+                    elif along < -0.5:
+                        # 어원 글자 바깥 — 줄이 시작되기 전이라 덮을 줄이 없다
+                        self.assertGreaterEqual(-along, sup - 0.15, "%s/%s(%s): 칩이 줄 시작에 걸림" % (c, lb["owner"], lb["c"]))
+                    else:
+                        self.assertGreaterEqual(d, sup - 0.15,
+                            "%s/%s(%s): 칩이 줄을 덮음 d=%.2f sup=%.2f" % (c, lb["owner"], lb["c"], d, sup))
+                        self.assertLessEqual(d, sup + 1.2,
+                            "%s/%s(%s): 칩이 줄에서 떨어짐 d=%.2f sup=%.2f" % (c, lb["owner"], lb["c"], d, sup))
                     checked += 1
         self.assertGreaterEqual(checked, 120, "칩 %d개를 확인" % checked)
 
@@ -225,7 +242,10 @@ class CoreTest(unittest.TestCase):
                         ux, uy = dx / D, dy / D
                         # 진행 방향(부모 → 자식)을 기준으로 오른쪽 법선 (-uy, ux) 쪽 거리
                         side = (lb["x"] - L["x1"]) * -uy + (lb["y"] - L["y1"]) * ux
-                        self.assertGreater(side, 1.0, "%s/%s(%s,%s): 칩이 화살표 왼쪽에 있음 side=%.2f" % (c, role, lb["owner"], lb["c"], side))
+                        along = (lb["x"] - L["x1"]) * ux + (lb["y"] - L["y1"]) * uy
+                        # 자식 동그라미 바깥(줄이 끝난 뒤)은 줄의 연장선 위에 둘 수 있다
+                        if -0.5 <= along <= D + 0.5:
+                            self.assertGreater(side, 1.0, "%s/%s(%s,%s): 칩이 화살표 왼쪽에 있음 side=%.2f" % (c, role, lb["owner"], lb["c"], side))
                     labs = lay["labels"]
                     for i in range(len(labs)):
                         for k in range(i + 1, len(labs)):
@@ -409,6 +429,52 @@ class StoreTest(unittest.TestCase):
     def test_reset(self):
         self.ctx.eval("HanjaStore.learn('月'); HanjaStore.reset()")
         self.assertEqual(j(self.ctx, "HanjaStore.stats()")["learned"], 0)
+
+    # ---------- 갈래 쪽 나누기 · 마인드맵에서 게임으로 (2026-12-07) ----------
+    def test_mindmap_pages(self):
+        """갈래가 8개를 넘으면 한 판에 8개씩 나눠 그리고, 쪽 정보를 돌려준다."""
+        lay = j(self.ctx, "HanjaCore.mindLayout('足','all')")
+        self.assertEqual(lay["totalBranches"], 11)
+        self.assertEqual(lay["pages"], 2)
+        self.assertEqual(lay["page"], 0)
+        self.assertEqual(lay["center"]["branches"], 8, "첫 쪽 8갈래")
+        page2 = j(self.ctx, "HanjaCore.mindLayout('足','all',undefined,1)")
+        self.assertEqual(page2["page"], 1)
+        self.assertEqual(page2["center"]["branches"], 3, "둘째 쪽 3갈래")
+        self.assertEqual(sorted(page2["pageBranches"]), sorted(["路", "距", "跡", "踐", "躍", "踏", "跳", "促", "蹴", "躊", "躇"]))
+        # 쪽은 모든 갈래를 한 번씩 담는다(겹침·누락 없음)
+        allc = j(self.ctx, "HanjaCore.mindLayout('足','all',undefined,0).nodes.filter(function(n){return n.depth===1}).map(function(n){return n.c})")
+        allc += j(self.ctx, "HanjaCore.mindLayout('足','all',undefined,1).nodes.map(function(n){return n.c})")
+        self.assertEqual(sorted(allc), sorted(["路", "距", "跡", "踐", "躍", "踏", "跳", "促", "蹴", "躊", "躇"]))
+        # 갈래가 적은 지도는 한 쪽
+        self.assertEqual(j(self.ctx, "HanjaCore.mindLayout('門').pages"), 1)
+
+    def test_combo_game_round_by_char(self):
+        """마인드맵에서 본 글자만으로 부수 합체를 연습한다(#34565)."""
+        chars = ["足", "路", "距", "跡", "踐", "躍", "踏", "跳", "促", "蹴", "躊", "躇", "露"]
+        got = set()
+        for seed in range(100003, 100003 + 60 * 7919, 7919):
+            r = j(self.ctx, "HanjaCore.comboGameRound(%d,{chars:%s})" % (seed, json.dumps(chars, ensure_ascii=False)))
+            self.assertIsNotNone(r)
+            got.add(r["target"])
+        self.assertTrue(got <= set(chars), "지도 글자만 나온다: %s" % (got - set(chars)))
+        self.assertGreaterEqual(len(got), 4, "여러 글자가 나온다")
+        # 지도에 없는 글자만 주면 전체 풀로 돌아간다(게임이 비지 않게)
+        r = j(self.ctx, "HanjaCore.comboGameRound(5,{chars:['없는글자']})")
+        self.assertIsNotNone(r)
+
+    def test_match_deck_by_char(self):
+        """한자어 한짝도 그 지도 글자가 든 한자어로만 덱을 만든다."""
+        chars = ["足", "路", "距", "跡", "踐", "躍", "踏", "跳", "促", "蹴", "躊", "躇"]
+        deck = j(self.ctx, "HanjaCore.matchDeck(7, %s).map(function(w){return w.hanja})" % json.dumps(chars, ensure_ascii=False))
+        self.assertGreaterEqual(len(deck), 6)
+        for h in deck:
+            parts = j(self.ctx, "HanjaCore.splitWord('%s').map(function(p){return p.c})" % h)
+            self.assertTrue(any(p in chars for p in parts), "%s가 지도 글자를 쓰지 않는다" % h)
+        # 지도 글자 한자어가 6개 미만이면 전체 덱으로 물러난다
+        deck2 = j(self.ctx, "HanjaCore.matchDeck(7, ['宀'])")
+        self.assertGreater(len(deck2), 6)
+
 
 
 if __name__ == "__main__":

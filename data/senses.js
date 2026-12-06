@@ -161,6 +161,14 @@ window.HANJA_CHAR_SENSES = {
   "尿":[["오줌","urine"]]
 };
 
+/* 2026-12-07 부수별 파생 확충분(data/plus.js)의 여러 뜻을 보탠다. */
+(function () {
+  var p = window.HANJA_CHAR_SENSES_PLUS || {};
+  Object.keys(p).forEach(function (c) {
+    if (!window.HANJA_CHAR_SENSES[c]) window.HANJA_CHAR_SENSES[c] = p[c];
+  });
+})();
+
 /* 화면·검사에서 쓰는 조회 함수 — 없으면 빈 배열(그때는 여러 뜻 줄을 그리지 않는다). */
 window.hanjaCharSenses = function (c) {
   var t = window.HANJA_CHAR_SENSES || {};

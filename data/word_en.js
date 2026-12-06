@@ -904,6 +904,17 @@ window.HANJA_CHAR_EN = {
 };
 
 /* 화면·검사에서 쓰는 조회 함수 — 없으면 빈 문자열(그때는 영단어 칸을 그리지 않는다). */
+/* 2026-12-07 부수별 파생 확충분(data/plus.js)의 영단어를 보탠다. */
+(function () {
+  var w = window.HANJA_WORD_EN_PLUS || {}, c = window.HANJA_CHAR_EN_PLUS || {};
+  Object.keys(w).forEach(function (k) {
+    if (!window.HANJA_WORD_EN[k]) window.HANJA_WORD_EN[k] = w[k];
+  });
+  Object.keys(c).forEach(function (k) {
+    if (!window.HANJA_CHAR_EN[k]) window.HANJA_CHAR_EN[k] = c[k];
+  });
+})();
+
 window.hanjaWordEn = function (hanja) {
   var t = window.HANJA_WORD_EN || {};
   return Object.prototype.hasOwnProperty.call(t, hanja) ? t[hanja] : "";

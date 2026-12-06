@@ -14,7 +14,17 @@
   --r:18px;
   --fs:16px;
   --sans:"Pretendard","Noto Sans CJK KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
-  --serif:"Noto Serif CJK KR","Nanum Myeongjo","Apple SD Gothic Neo",serif;
+  --serif:"HanjaBrush","Noto Serif CJK KR","Nanum Myeongjo","Apple SD Gothic Neo",serif;
+}
+/* 한자 글씨체 — 2026-12-07 원장님 지시 "더 굵고 힘 있는 서예(붓글씨/해서체·궁서/명조 계열)".
+   Noto Serif CJK KR Black 을 앱에 나오는 한자(2,149자)만 골라 담았다(455KB).
+   unicode-range 로 한자에만 걸리므로 한글·영문은 원래 글꼴을 그대로 쓴다. */
+@font-face{
+  font-family:"HanjaBrush";
+  src:url("fonts/hanja-brush.woff2") format("woff2");
+  font-weight:100 900;
+  font-display:swap;
+  unicode-range:U+3400-9FFF,U+F900-FAFF,U+3000-303F,U+FF00-FFEF;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
@@ -223,15 +233,23 @@ p{margin:0}
 .compose .cr.sound{background:var(--sound-soft);color:var(--sound)}
 .compose .cplus,.compose .ceq{font-size:16px;font-weight:900;color:var(--muted);margin:0 1px}
 
-/* 글자 상세 - 컴팩트 머리 — 두 줄만: ① `술 주 🔊🔊` ② `alcohol 🔊` (2026-12-05) */
+/* 글자 상세 — 한 줄 머리(2026-12-07): `발 족 🔊🔊  foot 🔊`
+   발음 버튼은 20px 로 줄이고, 영단어는 17px 로 키워 훈음 바로 오른쪽에 붙인다. */
 .chead{display:flex;align-items:center;gap:11px;margin-bottom:8px}
 .chead .big{
   width:64px;height:64px;flex:0 0 auto;border-radius:14px;display:grid;place-items:center;
-  font-family:var(--serif);font-size:38px;line-height:1;background:#fff;border:1px solid var(--line);
+  font-family:var(--serif);font-size:40px;line-height:1;background:#fff;border:1px solid var(--line);
   box-shadow:var(--shadow-sm);
 }
 .chead .cmeta{min-width:0;flex:1}
-.chead h2{font-size:18px}
+.chead h2{font-size:20px}
+.chead .cline{gap:5px 6px}
+.chead .cline .spk{width:20px;height:20px;border-width:1.3px}
+.chead .cline .spk .spkic{width:12px;height:12px}
+.chead .enline{display:inline-flex;align-items:center;margin:0 0 0 4px}
+.chead .enline .wen{font-size:17px;color:#3F6288;font-weight:900}
+.chead .enline .spk{width:20px;height:20px;border-width:1.3px;margin-left:2px}
+.chead .enline .spk .spkic{width:12px;height:12px}
 .upnote{display:block;width:100%;text-align:left;margin-top:8px;padding:11px 13px;border-radius:13px;background:var(--acc-tint);border:1px solid var(--acc-soft);font-size:12.5px;font-weight:800;color:var(--acc-deep);word-break:keep-all}
 
 /* ---------- 사방 확장 마인드맵 (다단계 · 정N각형) ---------- */
@@ -244,6 +262,12 @@ p{margin:0}
 .mindbar .hunall.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .mindbar .lg{display:none;align-items:center;gap:4px;font-size:11px;font-weight:800;color:var(--muted)}
 .mindbar .dot{width:8px;height:8px;border-radius:50%}
+/* 갈래가 8개를 넘으면 쪽으로 나눈다 — 1/2 처럼 보여 주고 ‹ › 로 넘긴다(2026-12-07). */
+.mappager{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 6px}
+.mappager b{font-size:12.5px;font-weight:900;color:var(--acc-deep);font-variant-numeric:tabular-nums}
+.mappager .pgt{font-size:11px;font-weight:800;color:var(--muted)}
+.mappager .pgb{width:34px;height:30px;border-radius:10px;border:1.5px solid var(--line);background:#fff;font-size:17px;font-weight:900;line-height:1;color:var(--acc-deep)}
+.mappager .pgb:disabled{opacity:.35}
 .mind{position:relative;width:100%;max-width:470px;margin:0 auto;aspect-ratio:1/1;container-type:inline-size}
 .mind svg.lines{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .mind svg.lines polygon.cage{fill:var(--acc-tint);stroke:var(--acc);stroke-width:2;stroke-linejoin:round;vector-effect:non-scaling-stroke}
@@ -254,12 +278,12 @@ p{margin:0}
 .mind svg.lines polygon.arrow{fill:#C9A87B}
 .mind svg.lines polygon.arrow.origin{fill:var(--acc)}
 .node{
-  position:absolute;transform:translate(-50%,-50%);width:13.7cqw;height:13.7cqw;border-radius:50%;
+  position:absolute;transform:translate(-50%,-50%);width:calc(14.6cqw * var(--msc,1));height:calc(14.6cqw * var(--msc,1));border-radius:50%;
   background:#fff;border:2px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;
   box-shadow:0 3px 10px rgba(120,86,44,.13);transition:transform .14s ease,border-color .14s ease;
 }
 .node:active{transform:translate(-50%,-50%) scale(.93)}
-.node .zc{font-family:var(--serif);font-size:6.3cqw;line-height:1}
+.node .zc{font-family:var(--serif);font-size:calc(7.1cqw * var(--msc,1));line-height:1}
 .node .rz{display:flex;align-items:center;justify-content:center;font-size:2.4cqw;font-weight:900;line-height:1;margin-top:1px;white-space:nowrap;letter-spacing:-.3px;min-height:2.4cqw}
 .node .rz .hq{display:none;font-style:normal}
 .node .rz .qh{display:block;font-style:normal;color:#CBB89C;font-size:2.6cqw}
@@ -271,27 +295,27 @@ p{margin:0}
   font-size:2.4cqw;color:var(--ink2);box-shadow:0 2px 6px rgba(120,86,44,.16);line-height:1.3;
 }
 .node.origin{border-color:var(--acc);background:var(--acc-tint)}
-.node.d2{width:12cqw;height:12cqw}
-.node.d2 .zc{font-size:5.4cqw}
-.node.d3{width:10.3cqw;height:10.3cqw}
-.node.d3 .zc{font-size:4.9cqw}
+.node.d2{width:calc(12.8cqw * var(--msc,1));height:calc(12.8cqw * var(--msc,1))}
+.node.d2 .zc{font-size:calc(6.1cqw * var(--msc,1))}
+.node.d3{width:calc(11cqw * var(--msc,1));height:calc(11cqw * var(--msc,1))}
+.node.d3 .zc{font-size:calc(5.4cqw * var(--msc,1))}
 .node.role-뜻{border-color:#BFD4B6}
 .node.role-소리{border-color:#B7D2E6}
 .node.center{
-  left:50%;top:50%;width:27.4cqw;height:27.4cqw;border:0;background:none;box-shadow:none;border-radius:50%;cursor:pointer;z-index:2;
+  left:50%;top:50%;width:calc(28.4cqw * var(--msc,1));height:calc(28.4cqw * var(--msc,1));border:0;background:none;box-shadow:none;border-radius:50%;cursor:pointer;z-index:2;
 }
 .node.center:active{transform:translate(-50%,-50%)}
-.node.center .zc{font-size:9.4cqw;color:var(--ink)}
+.node.center .zc{font-size:calc(10cqw * var(--msc,1));color:var(--ink)}
 .node.center .rz{background:var(--acc-soft);color:var(--acc-deep);border-radius:6px;padding:0 1.4cqw;font-size:2.5cqw;min-height:2.8cqw;margin-top:2px}
 .node.center .rz .qh{color:var(--acc)}
 .node.center.revealed{transform:translate(-50%,-50%)}
 .plabel{
-  position:absolute;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:0.6cqw;
-  white-space:nowrap;pointer-events:none;font-size:2.3cqw;font-weight:900;line-height:1;padding:0 0.9cqw;
-  height:4.4cqw;box-sizing:border-box;
-  border-radius:6px;background:#fff;border:1px solid var(--line);box-shadow:0 1px 3px rgba(120,86,44,.09);z-index:3;
+  position:absolute;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:0.7cqw;
+  white-space:nowrap;pointer-events:none;font-size:2.9cqw;font-weight:900;line-height:1;padding:0 1.1cqw;
+  height:5.6cqw;box-sizing:border-box;
+  border-radius:7px;background:#fff;border:1px solid var(--line);box-shadow:0 1px 3px rgba(120,86,44,.09);z-index:3;
 }
-.plabel b{font-family:var(--serif);font-size:3cqw;font-weight:400;line-height:1}
+.plabel b{font-family:var(--serif);font-size:4.2cqw;font-weight:400;line-height:1}
 .plabel i{display:none;font-style:normal;color:var(--muted);letter-spacing:-.3px}
 .plabel.on i{display:inline}
 .plabel.mean{border-color:#C8DBBF;color:var(--mean)}
@@ -371,15 +395,15 @@ p{margin:0}
 /* 글자 머리 — 읽기(h2) 옆에 🔊🔊, 영단어+🔊는 아래 .enline 줄 */
 .cline{display:flex;align-items:center;flex-wrap:wrap;gap:4px 7px;min-width:0}
 .cline h2{white-space:nowrap}
-.chead .cline .spk{width:24px;height:24px;font-size:12px}
-/* 영단어 줄 — 훈음 바로 아래 한 줄 (영어 발음 🔊 포함) */
-.enline{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0;margin-top:3px}
+/* 영단어 — 훈음 오른쪽 같은 줄 (2026-12-07 한 줄 머리) */
+.enline{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0;margin-top:0}
 .enline .wen{font-size:12px}
 .chhead .cmeta{min-width:0;flex:1}
-.chhead .enline .wen{font-size:12.5px}
-.panel .ph .pmeta{min-width:0}
-.panel .ph .pen{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:2px}
-.panel .ph .pen .wen{font-size:11.5px}
+.chhead .enline{display:inline-flex;margin-left:4px}
+.chhead .enline .wen{font-size:16px;color:#3F6288;font-weight:900}
+.panel .ph .pmeta{min-width:0;flex:1}
+.panel .ph .pen{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;margin:0 0 0 6px;vertical-align:middle}
+.panel .ph .pen .wen{font-size:15px;color:#3F6288}
 .wordgroup{margin-top:10px}
 .wordgroup .gh{font-size:13px;font-weight:900;color:var(--ink2);margin-bottom:4px}
 /* ---------- 퀴즈 ---------- */
@@ -462,17 +486,32 @@ p{margin:0}
 /* ---------- 게임 ---------- */
 /* 2026-12-06 사용자 지시 — "아래위로 불필요한 게 많다. 꽉 찬 화면에 문제·단어만 심플하게"
    → 게임 머리는 한 줄(정보·점수·시간), 여백을 줄여 6쌍 판이 폰 화면을 채운다. */
-.gamebox{padding-top:4px}
-.gtop{display:flex;align-items:center;gap:8px;margin-bottom:6px;min-width:0}
+.gamebox{padding-top:14px}
+.gsub{margin:0 0 6px;font-size:12px;font-weight:800;color:var(--acc-deep);background:var(--acc-tint);border-radius:10px;padding:5px 9px;display:inline-block}
+/* 학습 동선 — 마인드맵 아래 · 한자어 아래에서 다음 단계로 잇는 한 줄(2026-12-07 #34565) */
+.flowrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 2px;padding:7px 9px;border-radius:12px;background:var(--acc-tint);border:1px solid var(--acc-soft)}
+.flowrow .lab{font-size:11.5px;font-weight:900;color:var(--muted)}
+.flowbtn{padding:7px 11px;border-radius:10px;background:#fff;border:1.5px solid var(--acc);color:var(--acc-deep);font-size:12.5px;font-weight:900}
+.flowrow.map{margin-top:6px}
+.gtop{display:flex;align-items:center;gap:8px;margin-bottom:6px;min-width:0;scroll-margin-top:56px}
 .gtop .pill{background:var(--acc-soft);color:var(--acc-deep);padding:4px 11px;border-radius:999px;font-size:11.5px;font-weight:900}
 .gtop .sc{font-size:12.5px;font-weight:900;margin-left:auto;white-space:nowrap}
 .gtop .sc.info{margin-left:0;font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
 .gtop .tm{font-size:13.5px;font-weight:900;color:var(--no);font-variant-numeric:tabular-nums;white-space:nowrap}
 .arena{border-radius:18px;background:linear-gradient(170deg,#FFFDF8,#FBF1DE);border:1px solid var(--line);padding:9px 8px;box-shadow:var(--shadow-sm)}
-.target{text-align:center;padding:6px 0 10px}
+.target{text-align:left;padding:2px 2px 6px}
 .target .lab{font-size:11.5px;font-weight:900;color:var(--muted);letter-spacing:.4px}
-.target .hz{font-family:var(--serif);font-size:26px;font-weight:900;margin-top:2px}
+.target .hz{font-family:var(--serif);font-size:28px;font-weight:900;margin-top:1px}
 .target .hz em{font-style:normal;color:var(--acc-deep)}
+/* 조합식 — 왼쪽으로 당겨 `[?] + [?] = [완성]` 한 줄 (2026-12-07 원장님 #34466·#34506) */
+.eqline{display:flex;align-items:center;justify-content:flex-start;gap:6px;margin:4px 0 12px;flex-wrap:nowrap}
+.eqline .slot{width:52px;height:52px;font-size:27px}
+.eqline .slot.result{width:64px;height:64px;border-style:solid;border-color:var(--acc-deep);background:var(--acc-tint);font-size:36px;color:#D8C7AC}
+.eqline .slot.result.done{
+  color:#fff;background:var(--acc-deep);border-color:var(--acc-deep);
+  box-shadow:0 6px 16px rgba(140,90,30,.30);animation:pop .45s ease;
+}
+.eqline .eq{font-weight:900;color:var(--muted);font-size:19px}
 .slots{display:flex;align-items:center;justify-content:center;gap:6px;margin:6px 0 12px}
 .slot{width:56px;height:56px;border-radius:14px;border:2px dashed var(--acc);background:#fff;display:grid;place-items:center;font-family:var(--serif);font-size:28px;color:var(--ink)}
 .slot.empty{color:#D8C7AC;font-size:20px;font-family:var(--sans)}
@@ -487,7 +526,10 @@ p{margin:0}
 .tile.used{opacity:.25;pointer-events:none}
 .tile.bad{border-color:var(--no);background:var(--no-soft);animation:shake .3s}
 @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
-.combo{text-align:center;font-size:12.5px;font-weight:900;color:var(--acc-deep);min-height:20px}
+.combo{text-align:center;font-size:13px;font-weight:900;color:var(--acc-deep);min-height:20px}
+/* 2026-12-07 — 맞히면 `= 品` 결과 칸이 채워지고 2.4초 머문다. 틀리면 정답을 그 자리에 보여 준다. */
+.combo.ok{background:var(--ok-soft);color:#2C5A40;border-radius:12px;padding:7px 8px}
+.combo.no{background:var(--no-soft);color:#7E3B42;border-radius:12px;padding:7px 8px}
 /* 2026-12-06 — 틀렸을 때 정답 풀이를 크게 (읽을 시간 2.2초) */
 .combo.big{font-size:14.5px;line-height:1.5;padding:8px 6px;border-radius:12px;background:var(--no-soft);color:#7E3B42}
 .combo.big.ok{background:var(--ok-soft);color:#2C5A40}
@@ -520,9 +562,9 @@ p{margin:0}
   font-family:inherit;color:var(--ink);transition:transform .08s ease,background .15s,border-color .15s;
 }
 .mzb .mm:active{transform:scale(.98)}
-.mzb .mm .wc{font-family:var(--serif);font-size:19px;line-height:1.15;letter-spacing:.3px}
+.mzb .mm .wc{font-family:var(--serif);font-size:26px;line-height:1.15;letter-spacing:.5px}
 .mzb .mm .wm{font-size:10.5px;color:var(--muted);font-weight:800;line-height:1.2}
-.mzb .mm .wq{font-size:12.5px;font-weight:800;line-height:1.3;word-break:keep-all;color:var(--ink2)}
+.mzb .mm .wq{font-size:16px;font-weight:900;line-height:1.4;word-break:keep-all;color:var(--ink2)}
 .mzb .mm.pick{border-color:var(--acc);background:var(--acc-tint);box-shadow:0 0 0 3px rgba(140,90,30,.12)}
 .mzb .mm.on{border-color:var(--ok);background:var(--ok-soft);opacity:.95}
 .mzb .mm.on .wc,.mzb .mm.on .wq{color:var(--acc-deep)}
@@ -540,14 +582,14 @@ p{margin:0}
 @media (max-width:430px){
   .mzb{gap:5px 16px;min-height:calc(100vh - 180px);min-height:calc(100dvh - 180px)}
   .mzb .mm{min-height:48px;padding:4px 3px}
-  .mzb .mm .wc{font-size:17px}
-  .mzb .mm .wq{font-size:11.5px}
+  .mzb .mm .wc{font-size:26px}
+  .mzb .mm .wq{font-size:16px}
   .gtop .sc.info{font-size:10.5px}
 }
 @media (min-width:760px){
   .mzb{max-width:720px;margin:0 auto;min-height:calc(100vh - 200px);min-height:calc(100dvh - 200px);gap:8px 30px}
-  .mzb .mm .wc{font-size:22px}
-  .mzb .mm .wq{font-size:14px}
+  .mzb .mm .wc{font-size:28px}
+  .mzb .mm .wq{font-size:18px}
   .mzmsg{font-size:12.5px}
 }
 .gresult{text-align:center;padding:14px}

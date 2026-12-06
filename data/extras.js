@@ -349,6 +349,14 @@ window.HANJA_GLOSS = {
   "契":["맺을","계"],"異":["다를","이"],"隹":["새","추"]
 };
 
+/* 2026-12-07 부수별 파생 확충분(data/plus.js)의 낱자 훈음 — 없을 때만 채운다. */
+(function () {
+  var p = window.HANJA_GLOSS_PLUS || {};
+  Object.keys(p).forEach(function (c) {
+    if (!window.HANJA_GLOSS[c]) window.HANJA_GLOSS[c] = p[c];
+  });
+})();
+
 /* 원장님 정리 자료(비슷한 글자·헷갈리는 말·81칸 주제 묶음)에 나오는 낱자의 훈음을
    낱자 풀이(HANJA_GLOSS)에 보탠다 — 그 글자가 든 한자어도 바로 쪼개 풀린다.
    2026-12-06: 블로그 14편·81칸 HWP를 앱에 옮기며 함께 넣었다. */
@@ -395,7 +403,7 @@ window.HANJA_DATA = {
   themes: window.HANJA_THEMES,
   grades: window.HANJA_GRADES,
   basics: window.HANJA_BASICS,
-  derived: window.HANJA_DERIVED,
+  derived: (window.HANJA_DERIVED || []).concat(window.HANJA_DERIVED_PLUS || []),
   stories: window.HANJA_STORIES,
   wordFirst: window.HANJA_WORD_FIRST,
   homophones: window.HANJA_HOMOPHONES,

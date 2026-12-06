@@ -21,6 +21,7 @@ JS_FILES = [
     "data/basics.js",
     "data/derived.js",
     "data/words.js",
+    "data/plus.js",
     "data/collections.js",
     "data/soundheads.js",
     "data/packs.js",

@@ -68,13 +68,15 @@ def test_auto():
 
 
 def test_game():
-    print("\n[3] 부수 합체 게임 — 틀리면 정답을 크게")
+    print("\n[3] 부수 합체 게임 — 틀리면 정답 식, 맞히면 완성 글자를 2.4초 보여 준다")
     g = read("js/games.js")
-    check("틀린 뒤 정답 조합식 공개", "정답은 \" + esc(d.formula)" in g)
-    check("읽을 시간 2.2초", "paint(); }, 2200);" in g)
-    check("크게(combo big) 표시", 'msg.className = "combo big"' in g)
+    check("틀린 뒤 정답 조합식 공개", "❌ \" + esc(d.formula) + \" = \" + esc(d.target)" in g)
+    check("체류 2.4초(2초 이상)", "}, 2400);" in g and "}, 2400);" in g.split("st.lock = true;")[1])
+    check("완성 글자 결과 칸", 'class=\"slot result' in g and '" done"' in g)
+    check("부품 개수 문구 제거", "· 부품 \" + d.need.length" not in g)
     css = read("assets/app.css")
-    check("게임 해설 CSS(.combo.big)", ".combo.big" in css)
+    check("결과 칸 CSS(.eqline .slot.result)", ".eqline .slot.result" in css)
+    check("한 줄 수식(.eqline)", ".eqline{display:flex" in css)
 
 
 def main():

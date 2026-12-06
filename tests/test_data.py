@@ -279,10 +279,10 @@ class DataTest(unittest.TestCase):
 
     # ---------- 영어단어 짝 (2026-12-05 사용자 지시) ----------
     def test_word_en_all(self):
-        """803개 한자어 전부에 자연스러운 영단어/짧은 표현이 붙어야 한다."""
+        """993개 한자어 전부에 자연스러운 영단어/짧은 표현이 붙어야 한다."""
         en = j(self.ctx, "window.HANJA_WORD_EN")
         words = [w["hanja"] for w in self.words]
-        self.assertEqual(len(words), 803, "한자어 803개(변동 시 이 검사도 함께 고친다)")
+        self.assertEqual(len(words), 993, "한자어 993개(변동 시 이 검사도 함께 고친다)")
         missing = [w for w in words if not en.get(w, "").strip()]
         self.assertEqual(missing, [], "영단어가 없는 한자어: %s" % missing)
         extra = [k for k in en if k not in words]
@@ -302,10 +302,10 @@ class DataTest(unittest.TestCase):
         self.assertGreaterEqual(len(set(en.values())), 650, "표현이 지나치게 겹치면 안 된다")
 
     def test_char_en_all(self):
-        """원글자 141자도 대표 영단어가 빠짐없이 있어야 한다("원글자도 영어단어 알려주고")."""
+        """원글자 183자도 대표 영단어가 빠짐없이 있어야 한다("원글자도 영어단어 알려주고")."""
         cen = j(self.ctx, "window.HANJA_CHAR_EN")
         chars = [e["c"] for e in self.all]
-        self.assertEqual(len(chars), 141, "원글자 141자")
+        self.assertEqual(len(chars), 183, "원글자 183자")
         missing = [c for c in chars if not cen.get(c, "").strip()]
         self.assertEqual(missing, [], "영단어가 없는 글자: %s" % missing)
         extra = [k for k in cen if k not in chars]
@@ -324,10 +324,10 @@ class DataTest(unittest.TestCase):
 
     # ---------- 여러 뜻(다의 훈) + 영단어 (2026-12-06 사용자 지시) ----------
     def test_char_senses_all(self):
-        """원글자 141자 전수 여러 뜻 — 실제로 자주 쓰는 뜻만 1~3개, 대표훈은 반드시 목록에 있다."""
+        """원글자 183자 전수 여러 뜻 — 실제로 자주 쓰는 뜻만 1~3개, 대표훈은 반드시 목록에 있다."""
         sn = j(self.ctx, "window.HANJA_CHAR_SENSES")
         chars = [(e["c"], e["hun"]) for e in self.all]
-        self.assertEqual(len(chars), 141, "원글자 141자")
+        self.assertEqual(len(chars), 183, "원글자 183자")
         missing = [c for c, _ in chars if not sn.get(c)]
         self.assertEqual(missing, [], "여러 뜻이 없는 글자: %s" % missing)
         extra = [k for k in sn if k not in [c for c, _ in chars]]
@@ -477,6 +477,41 @@ class DataTest(unittest.TestCase):
         self.assertIn("聽聞會", cards["mun"]["body"])
         self.assertIn("燕尾服", cards["jo"]["body"])
         self.assertIn("Practice makes perfect", cards["seup"]["body"])
+
+    # ---------- 부수별 파생 확충 (2026-12-07 원장님 #34431·#34565) ----------
+    def test_derived_expansion_by_radical(self):
+        """"현재 足에 路·露 2글자만 연결된 것처럼 부수별 파생 한자가 너무 적다"
+        → 81칸·교육부 상용 한자를 부수별로 더했다. 足은 10자(距·跡·踐·躍·踏·跳·促·蹴·躊·躇)가 붙었다."""
+        foot = j(self.ctx, "HanjaCore.hubChildren('足','all').map(function(k){return k.c})")
+        for c in ["路", "距", "跡", "踐", "躍", "踏", "跳", "促", "蹴", "躊", "躇"]:
+            self.assertIn(c, foot, "足 지도에 %s" % c)
+        self.assertGreaterEqual(len(foot), 11, "足 갈래 11개")
+        # 露는 路에서 다시 뻗는 2단계(路를 누르면 지도에 나온다)
+        self.assertEqual(j(self.ctx, "HanjaCore.parentOf('露')"), "路")
+        self.assertIn("露", j(self.ctx, "HanjaCore.mindLayout('足').nodes.map(function(n){return n.c})"), "첫 쪽에 露")
+        # 주요 부수마다 갈래가 4개 이상 — 부수 하나에 파생이 몰려 있지 않다
+        for center, need in [("手", ["投", "抱", "指", "拾"]), ("口", ["右", "吸", "味"]),
+                             ("水", ["洗", "活", "消"]), ("火", ["熱", "災"]),
+                             ("日", ["暗", "星", "春"]), ("人", ["住", "作"]),
+                             ("心", ["念", "急", "悲"]), ("言", ["記", "說", "訓"]),
+                             ("女", ["婚", "始"]), ("車", ["連"]), ("土", ["場", "基"]),
+                             ("雨", ["雪", "霧"]), ("金", ["銅"]), ("木", ["松"])]:
+            kids = j(self.ctx, "HanjaCore.hubChildren('%s','all').map(function(k){return k.c})" % center)
+            for c in need:
+                self.assertIn(c, kids, "%s 지도에 %s" % (center, c))
+        # 새 글자도 앱 규칙 그대로 — 조합식·한자어 5개·영단어·여러 뜻
+        for c in ["距", "躍", "促", "投", "味", "洗", "熱", "星", "作", "悲", "訓", "婚", "連", "場", "雪", "銅", "松"]:
+            d = j(self.ctx, "HanjaCore.entry('%s')" % c)
+            self.assertGreaterEqual(len(d["comps"]), 2, "%s 부품" % c)
+            self.assertTrue(d["story"].strip(), "%s 이야기" % c)
+            self.assertGreaterEqual(len(j(self.ctx, "HanjaCore.wordsFor('%s')" % c)), 5, "%s 한자어 5개" % c)
+            self.assertTrue(j(self.ctx, "hanjaCharEn('%s')" % c), "%s 영단어" % c)
+            self.assertTrue(j(self.ctx, "hanjaCharSenses('%s')" % c), "%s 여러 뜻" % c)
+        # 조합식이 실제 부품과 맞는다(足 + 各 = 路 처럼)
+        self.assertEqual(js(self.ctx, "HanjaCore.formulaOf(HanjaCore.entry('距'))"), "足 + 巨")
+        self.assertEqual(js(self.ctx, "HanjaCore.formulaOf(HanjaCore.entry('促'))"), "人 + 足")
+        self.assertEqual(j(self.ctx, "HanjaCore.linkOfChar('促')")["parentRole"], "소리", "促에서 足은 소리 역할")
+
 
 
 if __name__ == "__main__":

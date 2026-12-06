@@ -168,13 +168,18 @@
      가운데는 뻗는 갈래 수 N에 맞춘 정N각형, 줄은 꼭짓점에서 정확히 출발한다.
      N=1·2는 마름모(4각형)로 대칭을 맞춘다. */
   var MIND = {
-    half: [0, 6.9, 6.0, 5.1], label: 3.8, gap: 1.5, maxR: 45, S: 350,
-    arrow: { len: 3.2, wid: 2.6 },
+    /* 2026-12-07 노안 대응 — 동그라미 한자와 화살표 옆 부품 한자를 키웠다(원장님 #34410).
+       half 는 노드 반지름(%), assets/app.css 의 .node 크기와 같아야 한다. */
+    half: [0, 7.3, 6.4, 5.5], label: 4.6, gap: 1.3, maxR: 45, S: 350,
+    /* 한 지도에 담는 1차 갈래 수. 부수별 파생이 9~12개로 늘어 12개를 한 판에 몰면
+       손가락만 한 동그라미에 글자가 겹친다 → 8개씩 끊어 쪽으로 넘긴다(2026-12-07). */
+    perPage: 8,
+    arrow: { len: 3.4, wid: 3.0 },
     /* 부품 칩 하나의 크기(% 단위). 높이·너비를 여기서 정해 두어 줄과의 간격을 계산한다.
        assets/app.css 의 .plabel 과 같은 값이어야 한다(검사가 실제 화면 상자로 확인한다). */
     /* base: 한자 한 글자만 보일 때의 칩 너비, textW: '훈 음' 한 글자가 늘리는 너비.
        실제 화면에서 잰 값(숨김 5.38 · '달 월' 10.58)에 맞춰 두었다. */
-    tag: { h: 4.4, base: 5.5, gapText: 0.6, textW: 1.8, edge: 0.2 }
+    tag: { h: 5.6, base: 7.1, gapText: 0.7, sylW: 2.57, spW: 0.74, edge: 0.25 }
   };
 
   /* 부품 칩에 들어갈 글자 — 숨김 상태면 한자만, 열리면 '훈 음'까지. */
@@ -182,9 +187,14 @@
     if (lb.type === "origin") return "어원";
     return lb.hun + " " + lb.eum;
   }
+  function tagTextWidth(t) {
+    var sp = (String(t).match(/ /g) || []).length;
+    var sy = String(t).length - sp;
+    return sy * MIND.tag.sylW + sp * MIND.tag.spW;
+  }
   function tagSize(lb) {
     var w = MIND.tag.base;
-    if (lb.showText) w += MIND.tag.gapText + tagText(lb).length * MIND.tag.textW;
+    if (lb.showText) w += MIND.tag.gapText + tagTextWidth(tagText(lb));
     return { w: w, h: MIND.tag.h };
   }
   /* 점에서 상자까지의 거리(상자 안이면 0) */
@@ -251,16 +261,42 @@
     var best = null, bestCost = Infinity;
     /* 가운데부터 바깥으로 번지는 순서 — 맨 처음 드는 겹침 없는 자리를 쓴다. */
     var fr = [0.5, 0.36, 0.64, 0.24, 0.76, 0.14, 0.86, 0.06, 0.94];
-    for (var i = 0; i < fr.length; i++) {
-      var s = lo + (hi - lo) * fr[i];
-      var bx = seg.x1 + ux * s + nx * off;
-      var by = seg.y1 + uy * s + ny * off;
-      var box = { x: +bx.toFixed(2), y: +by.toFixed(2), w: sz.w, h: sz.h };
-      var cost = tagCost(box, nodes, links, placed, seg);
-      if (cost <= 0.001) return box;                        // 겹침 없음 → 이 자리
+    var i, s, bx, by, box, cost;
+    /* 0) 어원 칩(酉 어원) — 글자 바깥쪽이 늘 비어 있다. 어원 표시는 하나뿐이라 여기 둔다. */
+    if (lb.type === "origin") {
+      var ox = seg.x1 - seg.x2, oy = seg.y1 - seg.y2;
+      var OD = Math.sqrt(ox * ox + oy * oy) || 1;
+      var oux = ox / OD, ouy = oy / OD;
+      var oS = (lb.childHalf || 6) + Math.abs(oux) * hw + Math.abs(ouy) * hh + 0.95;
+      var ob = { x: +(seg.x1 + oux * oS).toFixed(2), y: +(seg.y1 + ouy * oS).toFixed(2), w: sz.w, h: sz.h };
+      if (tagCost(ob, nodes, links, placed, seg) <= 0.001) return { box: ob, clean: true };
+    }
+    /* 1) 진행 방향 오른쪽 — 원래 자리(사용자 지시: "화살표 오른쪽에 접하게"). */
+    for (i = 0; i < fr.length; i++) {
+      s = lo + (hi - lo) * fr[i];
+      bx = seg.x1 + ux * s + nx * off;
+      by = seg.y1 + uy * s + ny * off;
+      box = { x: +bx.toFixed(2), y: +by.toFixed(2), w: sz.w, h: sz.h };
+      cost = tagCost(box, nodes, links, placed, seg);
+      if (cost <= 0.001) return { box: box, clean: true };
       if (cost < bestCost - 0.01) { bestCost = cost; best = box; }
     }
-    return best || { x: 50, y: 50, w: sz.w, h: sz.h };
+    /* 2) 자식 동그라미 바깥 — 화살표를 그대로 이어 간 자리(2026-12-07).
+          동그라미와 화살표를 가리지 않고, 부품 글자가 자식 옆에 붙어 읽힌다. */
+    var childHalf = lb.childHalf || 6;
+    var outS = D + childHalf + Math.abs(ux) * hw + Math.abs(uy) * hh + 0.5;
+    var pts = [
+      [seg.x1 + ux * outS, seg.y1 + uy * outS],
+      [seg.x1 + ux * outS + nx * (hw + 0.2), seg.y1 + uy * outS + ny * (hh + 0.2)],
+      [seg.x1 + ux * outS - nx * (hw + 0.2), seg.y1 + uy * outS - ny * (hh + 0.2)]
+    ];
+    for (i = 0; i < pts.length; i++) {
+      box = { x: +pts[i][0].toFixed(2), y: +pts[i][1].toFixed(2), w: sz.w, h: sz.h };
+      if (tagCost(box, nodes, links, placed, seg) <= 0.001) return { box: box, clean: true };
+    }
+    /* 2026-12-07 — 자리가 없으면 칩을 억지로 겹쳐 놓지 않는다. 부딪히는 칩은 그리지 않고
+       (그 글자를 누르면 훈음과 함께 제 칩이 맨 앞에 나온다), 지도는 동그라미와 화살표만 남긴다. */
+    return { box: best || { x: 50, y: 50, w: sz.w, h: sz.h }, clean: false };
   }
 
   function mindPolyRadius(N) {
@@ -282,11 +318,16 @@
     return (b + Math.sqrt(disc)) / 2;
   }
 
-  function mindLayout(centerChar, role, revealed) {
+  function mindLayout(centerChar, role, revealed, page) {
     var tree = lineageTree(centerChar, role);
     if (!tree) return null;
-    var kids = hubChildren(centerChar, role);
-    if (!kids.length) return null;
+    var all = hubChildren(centerChar, role);
+    if (!all.length) return null;
+    /* 2026-12-07 — 갈래가 8개를 넘으면 쪽으로 나눈다. 한 판에 9~12개를 몰면
+       동그라미끼리 닿고 화살표 옆 글자가 겹쳐 읽을 수 없다(노안 대응 #34410). */
+    var pages = Math.max(1, Math.ceil(all.length / MIND.perPage));
+    var pg = Math.max(0, Math.min(pages - 1, Number(page) || 0));
+    var kids = all.slice(pg * MIND.perPage, pg * MIND.perPage + MIND.perPage);
     tree.children = kids;
     var n = kids.length;
     var N = n >= 3 ? n : 4;
@@ -394,8 +435,7 @@
         var alen = Math.max(1.0, Math.min(MIND.arrow.len, band - 2 * alongHidden - 0.7));
         var g = glossOf(L.add || nd.c);
         /* 훈음까지 보이려면 줄에 그만한 틈이 있어야 한다 — 짧은 줄은 한자만 */
-        var textLen = (g[0] + " " + g[1]).length;
-        var textW = MIND.tag.base + MIND.tag.gapText + textLen * MIND.tag.textW;
+        var textW = MIND.tag.base + MIND.tag.gapText + tagTextWidth(g[0] + " " + g[1]);
         var alongText = Math.abs(ux) * textW / 2 + Math.abs(uy) * MIND.tag.h / 2;
         var wideAng = Math.abs(Math.cos(linkDeg * Math.PI / 180)) < 0.45;
         var wide = type === "origin" ? true : (wideAng && band >= alongText * 2 + alen + 0.9);
@@ -409,7 +449,7 @@
            곧게 뻗은 줄만 훈음까지 보여 주고, 기울어진 줄은 한자만 — 너비가 달라지면 자리도 다시 잡는다. */
         pending.push({
           c: L.add || nd.c, hun: g[0], eum: g[1], role: L.role || "", depth: nd.depth, type: type,
-          owner: nd.c, wide: wide,
+          owner: nd.c, wide: wide, childHalf: childHalf,
           showText: type === "origin" ? true : (wide && !!revealed(nd.c)),
           seg: { x1: startX, y1: startY, x2: endX, y2: endY, freeStart: freeStart, freeEnd: freeEnd, alen: alen }
         });
@@ -446,8 +486,16 @@
     }
     var allLines = drawn.links.concat(cageLines);
     var placed = [], labels = [];
+    /* 어원 칩(酉 어원)과 손가락으로 연 글자의 칩은 먼저 자리를 잡아, 자리가 모자라도 보이게 한다. */
+    drawn.pending.sort(function (a, b) {
+      var pa = (a.type === "origin" ? 2 : 0) + (revealed(a.owner) ? 1 : 0);
+      var pb = (b.type === "origin" ? 2 : 0) + (revealed(b.owner) ? 1 : 0);
+      return pb - pa;
+    });
     drawn.pending.forEach(function (lb) {
-      var box = placeTag(lb, solids, allLines, placed);
+      var r = placeTag(lb, solids, allLines, placed);
+      if (!r.clean) return;                       // 자리가 없으면 칩을 그리지 않는다(겹침 방지)
+      var box = r.box;
       placed.push(box);
       labels.push({
         c: lb.c, hun: lb.hun, eum: lb.eum, role: lb.role, depth: lb.depth, type: lb.type,
@@ -458,7 +506,9 @@
     return {
       center: { c: tree.c, x: 50, y: 50, n: N, branches: n, rp: +drawn.rp.toFixed(2), poly: drawn.poly, origin: originOf(centerChar) },
       nodes: drawn.nodes, links: drawn.links, labels: labels, arrows: drawn.arrows,
-      maxDepth: maxDepth, scale: drawn.sc
+      maxDepth: maxDepth, scale: drawn.sc,
+      page: pg, pages: pages, totalBranches: all.length,
+      pageBranches: all.map(function (k) { return k.c; })
     };
   }
 
@@ -682,9 +732,17 @@
 
   /* ---------- 게임용 자료 ---------- */
   /* 부수 합체 게임: 목표 한자와 조각들(정답 부품 + 방해 부품) */
-  function comboGameRound(seed, cap) {
+  function comboGameRound(seed, opts) {
+    opts = opts || {};
     var rand = rng(seed == null ? 11 : seed);
-    var pool = comboPool(cap);
+    var pool = comboPool(opts.cap);
+    /* 2026-12-07 학습 동선 — 방금 본 마인드맵의 글자만으로 연습할 수 있다(#34565). */
+    if (opts.chars && opts.chars.length) {
+      var want = {};
+      opts.chars.forEach(function (c) { want[c] = 1; });
+      var sub = pool.filter(function (d) { return want[d.c]; });
+      if (sub.length) pool = sub;
+    }
     if (!pool.length) return null;
     var target = pool[Math.floor(rand() * pool.length)];
     var need = target.comps.map(function (c) { return c[0]; });
@@ -745,9 +803,17 @@
     return { pairs: list, chars: chars, sec: matchSec(chars) };
   }
 
-  /* 전체 한자어를 섞은 덱 — 게임이 앞에서부터 6쌍씩 꺼내 쓰고, 다 쓰면 다시 섞는다 */
-  function matchDeck(seed) {
-    return shuffle(WORD_LIST, rng(seed == null ? 23 : seed)).map(function (w) {
+  /* 전체 한자어를 섞은 덱 — 게임이 앞에서부터 6쌍씩 꺼내 쓰고, 다 쓰면 다시 섞는다.
+     chars 를 주면 그 글자가 든 한자어만으로 덱을 만든다(마인드맵 → 한자어 한짝 동선, 2026-12-07). */
+  function matchDeck(seed, chars) {
+    var list = WORD_LIST;
+    if (chars && chars.length) {
+      var set = {};
+      chars.forEach(function (c) { set[c] = 1; });
+      var sub = WORD_LIST.filter(function (w) { return w.keys.some(function (c) { return set[c]; }); });
+      if (sub.length >= 6) list = sub;
+    }
+    return shuffle(list, rng(seed == null ? 23 : seed)).map(function (w) {
       return { hanja: w.hanja, read: w.read, mean: w.mean, parts: splitWord(w.hanja) };
     });
   }

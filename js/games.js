@@ -12,12 +12,13 @@
   function combo(root, opts) {
     opts = opts || {};
     var duration = opts.duration || 60;
-    var st = { score: 0, combo: 0, bestCombo: 0, round: 0, left: duration, slots: [], data: null, done: false, solved: [] };
+    var st = { score: 0, combo: 0, bestCombo: 0, round: 0, left: duration, slots: [], data: null, done: false, solved: [], lastOk: null, lock: false };
     var timer = null, nextTimer = null;
 
     function newRound() {
-      st.data = C.comboGameRound(Date.now() % 100000 + st.round * 131);
+      st.data = C.comboGameRound(Date.now() % 100000 + st.round * 131, { chars: opts.chars });
       st.slots = [];
+      st.lastOk = null;
       st.round++;
       paint();
     }
@@ -33,12 +34,16 @@
       root.__st = st;
       root.__tiles = d ? d.tiles : [];
       if (!d) { root.innerHTML = '<div class="empty">게임 자료를 불러오지 못했어요.</div>'; return; }
+      /* 2026-12-07 원장님 지시(#34466·#34506·#34517) —
+         `[ ? ] + [ ? ] = [ 완성 ]` 한 줄 수식. "· 부품 2개" 같은 안내는 지웠다(칸 수로 이미 보인다). */
       var slots = "";
       for (var i = 0; i < d.need.length; i++) {
         var v = st.slots[i];
         slots += '<div class="slot ' + (v ? "filled" : "empty") + '">' + (v || "?") + "</div>";
         if (i < d.need.length - 1) slots += '<span class="eq">+</span>';
       }
+      var solved = st.lastOk === true;
+      var result = '<span class="eq">=</span><div class="slot result' + (solved ? " done" : "") + '">' + (solved ? esc(d.target) : "?") + "</div>";
       var tiles = d.tiles.map(function (t, i) {
         var used = st.slots.indexOf(t.c) >= 0 && st.usedTiles && st.usedTiles.indexOf(i) >= 0;
         return '<button class="tile' + (used ? " used" : "") + '" data-tile="' + i + '">' + esc(t.c) + "</button>";
@@ -46,53 +51,56 @@
       root.innerHTML = head() +
         '<div class="arena">' +
         '<div class="target"><div class="lab">이 글자를 만드세요</div>' +
-        '<div class="hz"><em>' + esc(d.hun + " " + d.eum) + "</em> · 부품 " + d.need.length + "개</div></div>" +
-        '<div class="slots">' + slots + "</div>" +
-        '<div class="combo" id="gcMsg">' + (st.combo >= 2 ? "🔥 " + st.combo + "콤보!" : "부품을 눌러 합쳐 보세요") + "</div>" +
+        '<div class="hz"><em>' + esc(d.hun + " " + d.eum) + "</em></div></div>" +
+        '<div class="eqline">' + slots + result + "</div>" +
         '<div class="tiles">' + tiles + "</div>" +
-        '<div class="row" style="justify-content:center;margin-top:10px">' +
+        '<div class="combo' + (st.lastOk === false ? " no" : (st.lastOk === true ? " ok" : "")) + '" id="gcMsg">' + (st.lastOk === false
+          ? "❌ " + esc(d.formula) + " = " + esc(d.target) + "(" + esc(d.hun + " " + d.eum) + ")"
+          : (st.combo >= 2 ? "🔥 " + st.combo + "콤보!" : "")) + "</div>" +
+        '<div class="row" style="justify-content:center;margin-top:8px">' +
         '<button class="btn sm" data-gact="clear">지우기</button>' +
         '<button class="btn sm soft" data-gact="skip">건너뛰기</button></div>' +
         "</div>";
-      root.querySelector("[data-tile]");
       st.usedTiles = st.usedTiles || [];
     }
 
     function addTile(i) {
       var d = st.data;
-      if (!d || st.done) return;
+      if (!d || st.done || st.lock) return;
       if (st.slots.length >= d.need.length) return;
       var ch = d.tiles[i].c;
       st.slots.push(ch);
       st.usedTiles.push(i);
       paint();
-      if (st.slots.length === d.need.length) setTimeout(check, 180);
+      if (st.slots.length === d.need.length) setTimeout(check, 160);
     }
     function check() {
       var d = st.data;
       var a = st.slots.slice().sort().join(""), b = d.need.slice().sort().join("");
-      var msg = root.querySelector("#gcMsg");
       if (a === b) {
         st.score += 10 + st.combo * 2;
         st.combo++;
         st.bestCombo = Math.max(st.bestCombo, st.combo);
         st.solved.push(d.target);
+        st.lastOk = true;
         try { S.learn(d.target); } catch (e) { }
-        if (msg) {
-          msg.innerHTML = "✅ " + d.formula + " = " + d.target + " (" + d.hun + " " + d.eum + ")";
-          msg.className = "combo big ok";
-        }
         updateHud();
-        nextTimer = setTimeout(function () { st.usedTiles = []; newRound(); }, 900);
+        paint();
+        /* 합쳐진 완성 글자를 눈에 담을 시간 — 2초 이상 머문다(원장님 지시 "체류 시간 2초 이상"). */
+        st.lock = true;
+        nextTimer = setTimeout(function () {
+          st.lock = false; st.lastOk = null; st.usedTiles = []; newRound();
+        }, 2400);
       } else {
         st.combo = 0;
-        /* 2026-12-06 사용자 지시 — 틀렸을 때 정답을 바로 보여 주고, 읽을 시간을 더 준다 */
-        if (msg) {
-          msg.innerHTML = "❌ 정답은 " + esc(d.formula) + " = " + esc(d.target) + "(" + esc(d.hun + " " + d.eum) + ") · 부품의 뜻을 떠올려 보세요";
-          msg.className = "combo big";
-        }
+        st.lastOk = false;
         updateHud();
-        setTimeout(function () { st.slots = []; st.usedTiles = []; paint(); }, 2200);
+        paint();
+        /* 정답을 읽을 시간을 주고 다음 문제로 */
+        st.lock = true;
+        setTimeout(function () {
+          st.lock = false; st.lastOk = null; st.slots = []; st.usedTiles = []; paint();
+        }, 2400);
       }
     }
     function updateHud() {
@@ -120,7 +128,7 @@
     }
     function reset() {
       clearInterval(timer); clearTimeout(nextTimer);
-      st = { score: 0, combo: 0, bestCombo: 0, round: 0, left: duration, slots: [], data: null, done: false, solved: [], usedTiles: [] };
+      st = { score: 0, combo: 0, bestCombo: 0, round: 0, left: duration, slots: [], data: null, done: false, solved: [], usedTiles: [], lastOk: null, lock: false };
       newRound();
       timer = setInterval(tick, 1000);
     }
@@ -131,7 +139,7 @@
       var b = e.target.closest("[data-gact]");
       if (!b) return;
       var act = b.getAttribute("data-gact");
-      if (act === "clear") { st.slots = []; st.usedTiles = []; paint(); }
+      if (act === "clear") { if (st.lock) return; st.slots = []; st.usedTiles = []; paint(); }
       else if (act === "skip") { st.usedTiles = []; st.combo = 0; newRound(); }
       else if (act === "again") reset();
       else if (act === "leave") { if (opts.onLeave) opts.onLeave(); }
@@ -153,7 +161,7 @@
   function match(root, opts) {
     opts = opts || {};
     var per = Math.max(2, opts.pairs || (C.MATCH_TIME.perBoard || 6));
-    var deck = C.matchDeck(Date.now() % 100000);
+    var deck = C.matchDeck(Date.now() % 100000, opts.chars);
     var at = 0, prevKeys = {};
     var st = {
       left: [], right: [], links: [], linked: {}, sel: null,
@@ -221,8 +229,10 @@
         var slot = side === "a" ? st.flash.left : st.flash.right;
         if (slot === i) cls += st.flash.ok ? " hit" : " bad";
       }
+      /* 왼쪽은 순수 한자만 — 한글 독음은 지운다(2026-12-07 원장님 #34541).
+         한자만 보고 뜻을 찾아야 머리에 남는다. 오른쪽 뜻은 노안에 맞춰 크게. */
       var body = side === "a"
-        ? '<span class="wc">' + esc(it ? it.hanja : "") + '</span><span class="wm">' + esc(it ? it.read : "") + "</span>"
+        ? '<span class="wc">' + esc(it ? it.hanja : "") + "</span>"
         : '<span class="wq">' + esc(it ? it.mean : "") + "</span>";
       return '<button class="' + cls + '" data-mm="' + side + '" data-mi="' + i + '"' +
         ((st.locked || (it && st.linked[it.pair])) ? " disabled" : "") + ">" + body + "</button>";
