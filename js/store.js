@@ -1,5 +1,7 @@
 /* 한자끝판왕 · 학습 기록 저장 (localStorage)
-   - 오답은 D+1 · D+3 · D+7 · D+15 · D+30 간격으로 다시 만난다(망각 방어).
+   - 오답은 D+1 · D+3 · D+7 · D+14 간격으로 다시 만난다(망각 방어).
+     2026-12-07 원장님 지시(#34370) — 전 과목 공통: 1·3·7·14일 최소 네 번, 30일 단계는 없다.
+       시작 누적오답에서 틀리면 그 회차는 통과로 치지 않고 다음 주(+7일)에 한 번 더 낸다.
    - 2026-12-06 수업 시작 누적오답 · 마칠 때 마무리 오답 테스트 · 새 학년 오답 보관:
      · 오답(attempts)에는 틀린 당시의 학년(grade)을 찍는다. 학년이 비면 '공통'으로 어느 학년에서나 낸다.
      · 그날 실제로 틀린 글자는 dayWrong[날짜]에 따로 모아 마무리 오답 테스트 재료로 쓴다.
@@ -7,7 +9,8 @@
    - 저장이 막힌 환경(파일 직접 열기 등)에서도 앱이 멈추지 않도록 메모리 대체 저장을 둔다. */
 (function (global) {
   var KEY = "hanja.v1";
-  var INTERVALS = [1, 3, 7, 15, 30];
+  var INTERVALS = [1, 3, 7, 14];
+  var WRONG_GAP = 7;      /* 누적오답에서 틀렸을 때 다음 복습까지(일) */
   var mem = null;
 
   function C() { return global.HanjaCore; }
@@ -115,7 +118,8 @@
   }
   function isLearned(c) { return !!load().learned[c]; }
 
-  function record(c, ok) {
+  function record(c, ok, opts) {
+    opts = opts || {};
     var s = load(), t = today();
     var g = normGrade(s.settings.grade);
     var sem = normSemester(s.settings.semester);
@@ -124,16 +128,31 @@
     var a = s.attempts[c];
     if (ok) {
       a.right = (a.right || 0) + 1;
-      a.level = Math.min((a.level || 0) + 1, INTERVALS.length - 1);
-      a.due = plusDays(t, INTERVALS[a.level]);
+      a.level = (a.level || 0) + 1;
+      if (a.level >= INTERVALS.length) {
+        /* 1·3·7·14 네 번을 통과하면 이 글자는 졸업 — 복습 예정에서 빠진다 (30일 단계 없음) */
+        a.level = INTERVALS.length;
+        a.done = true;
+        a.due = "";
+      } else {
+        a.done = false;
+        a.due = plusDays(t, INTERVALS[a.level]);
+      }
       if (s.wrong[c]) {
         s.wrong[c] = Math.max(0, s.wrong[c] - 1);
         if (!s.wrong[c]) delete s.wrong[c];
       }
     } else {
       a.wrong = (a.wrong || 0) + 1;
-      a.level = 0;
-      a.due = plusDays(t, INTERVALS[0]);
+      /* 2026-12-07 #34370 — 누적오답(복습)에서 틀리면 통과로 치지 않고 다음 주(+7일)에 한 번 더.
+         새로 틀린 글자(퀴즈)는 그대로 다음 날(D+1)부터. */
+      if (opts.review) {
+        a.due = plusDays(t, WRONG_GAP);
+      } else {
+        a.level = 0;
+        a.due = plusDays(t, INTERVALS[0]);
+      }
+      a.done = false;
       if (g) a.grade = g;                 /* 학년·학기가 정해진 뒤에 틀리면 그 학기 기록으로 */
       if (sem) a.semester = sem;
       s.wrong[c] = (s.wrong[c] || 0) + 1;
@@ -176,7 +195,7 @@
     var carry = opts.carry !== undefined ? !!opts.carry : !!s.settings.carryGrade;
     Object.keys(s.attempts).forEach(function (c) {
       var a = s.attempts[c];
-      if (!a || !a.due || a.due > t) return;
+      if (!a || a.done || !a.due || a.due > t) return;
       if (!inGrade(a, cur, carry)) return;
       out.push({ c: c, due: a.due, level: a.level || 0, grade: a.grade || "", semester: a.semester || "" });
     });
@@ -278,7 +297,7 @@
   }
 
   global.HanjaStore = {
-    INTERVALS: INTERVALS,
+    INTERVALS: INTERVALS, WRONG_GAP: WRONG_GAP,
     load: load, save: save, reset: reset, today: today, plusDays: plusDays,
     learn: learn, isLearned: isLearned, record: record,
     dueList: dueList, wrongList: wrongList, todayWrongs: todayWrongs, archivedCount: archivedCount, byTerm: byTerm,

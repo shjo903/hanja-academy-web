@@ -196,6 +196,51 @@ class DailyReviewTest(unittest.TestCase):
         s = j(self.ctx, "HanjaStore.settings()")
         self.assertEqual((s["grade"], s["semester"]), ("중2", "2"))
 
+    # ---------- 복습 규칙 통일 (2026-12-07 #34370) ----------
+    def test_review_intervals_14_days(self):
+        self.assertEqual(j(self.ctx, "HanjaStore.INTERVALS"), [1, 3, 7, 14])
+        self.assertEqual(js(self.ctx, "HanjaStore.WRONG_GAP"), 7)
+
+    def test_review_wrong_adds_next_week(self):
+        """누적오답(복습)에서 틀리면 통과로 치지 않고 그다음 주(+7일)에 한 번 더."""
+        self.ctx.eval("""
+        (function () {
+          var s = HanjaStore.load();
+          s.attempts = {'休': {level:2, due:HanjaStore.today(), right:3, wrong:0, last:HanjaStore.today(), grade:'', semester:''}};
+          HanjaStore.save();
+          HanjaStore.record('休', false, {review:true});
+        })()
+        """)
+        a = j(self.ctx, "HanjaStore.load().attempts['休']")
+        self.assertEqual(a["level"], 2, "틀린 회차는 통과로 치지 않는다")
+        self.assertEqual(a["due"], js(self.ctx, "HanjaStore.plusDays(HanjaStore.today(),7)"))
+        self.assertFalse(a.get("done", False))
+        # 퀴즈에서 새로 틀린 글자는 그대로 다음 날부터
+        self.ctx.eval("HanjaStore.record('沐', false)")
+        b = j(self.ctx, "HanjaStore.load().attempts['沐']")
+        self.assertEqual(b["due"], js(self.ctx, "HanjaStore.plusDays(HanjaStore.today(),1)"))
+
+    def test_four_passes_graduate(self):
+        self.ctx.eval("HanjaStore.learn('木')")
+        dues = []
+        for _ in range(4):
+            self.ctx.eval("HanjaStore.record('木', true)")
+            a = j(self.ctx, "HanjaStore.load().attempts['木']")
+            dues.append(a["due"])
+        expect = [js(self.ctx, "HanjaStore.plusDays(HanjaStore.today(),%d)" % n) for n in (3, 7, 14)]
+        self.assertEqual(dues[:3], expect)
+        self.assertEqual(dues[3], "", "1·3·7·14 네 번을 통과하면 복습 예정에서 빠진다")
+        self.assertTrue(js(self.ctx, "HanjaStore.load().attempts['木'].done"))
+        self.assertEqual(j(self.ctx, "HanjaStore.dueList('2999-01-01')"), [])
+
+    def test_review_no_count_cap(self):
+        """시작 누적오답·마무리 오답 테스트 개수 제한 없음(ui 상한 0)."""
+        ui = open(os.path.join(APP, "js", "ui.js"), encoding="utf-8").read()
+        self.assertIn("var REVIEW_MAX_START = 0;", ui)
+        self.assertIn("var REVIEW_MAX_FINAL = 0;", ui)
+        self.assertIn("var list = cap > 0 ? src.slice(0, cap) : src.slice();", ui)
+        self.assertIn("r.round = (r.round || 1) + 1;", ui, "마무리 테스트는 다 맞을 때까지 다시 낸다")
+
     # ---------- 저장 ----------
     def test_settings_persist_grade(self):
         self.ctx.eval("HanjaStore.settings({grade:'초5', carryGrade:true})")
