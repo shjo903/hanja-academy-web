@@ -956,20 +956,31 @@
       '<div class="shell home dict">' + dictTabs(kind) + body + "</div>";
   }
 
-  /* 선생님 설정 — 누적오답 학년 + 이전 학년 이어 풀기 (2026-12-06 #33660 1번 확정) */
+  /* 선생님 설정 — 누적오답 학년·학기 + 이전 학기 이어 풀기 (2026-12-07 #34055 학기별 보관) */
   function reviewSettingsCard() {
     var set = S.settings(), st = S.stats();
     var chips = '<button class="fchip' + (!set.grade ? " on" : "") + '" data-act="sgrade" data-v="">공통</button>' +
       C.gradeOptions().filter(function (g) { return g.v; }).map(function (g) {
         return '<button class="fchip' + (set.grade === g.v ? " on" : "") + '" data-act="sgrade" data-v="' + g.v + '">' + g.label + "</button>";
       }).join("");
+    var semChips = ["", "1", "2"].map(function (v) {
+      var label = v ? v + "학기" : "학기 미정";
+      return '<button class="fchip' + (String(set.semester || "") === v ? " on" : "") + '" data-act="ssemester" data-v="' + v + '">' + label + "</button>";
+    }).join("");
+    var terms = S.byTerm ? S.byTerm() : [];
+    var termChips = terms.filter(function (t) { return t.stage; }).map(function (t) {
+      return '<span class="chip ' + (t.archived ? "mean" : "g") + '">' + esc(t.stage) +
+        ' · 대기 ' + t.queued + (t.archived ? ' · 보관 ' + t.archived : '') + '</span>';
+    }).join("");
     return '<div class="card pad" style="margin-top:12px">' +
-      '<div class="row" style="gap:8px;align-items:center"><b class="grow" style="font-size:14.5px">📚 누적오답 학년</b>' +
-      '<span class="chip g">이전 학년 보관 ' + st.archived + '개</span></div>' +
-      '<p class="tiny muted" style="margin:4px 0 8px;line-height:1.55">선생님 설정 — 시작 누적오답은 <b>지금 학년 + 학년 미지정(공통)</b>만 내요. 학년을 바꾸면 지난 학년 오답은 기록을 남긴 채 자동 보관됩니다.</p>' +
+      '<div class="row" style="gap:8px;align-items:center"><b class="grow" style="font-size:14.5px">📚 누적오답 학년·학기</b>' +
+      '<span class="chip g">이전 학기 보관 ' + st.archived + '개</span></div>' +
+      '<p class="tiny muted" style="margin:4px 0 8px;line-height:1.55">선생님 설정 — 시작 누적오답은 <b>지금 학기 + 같은 학년의 뒤 학기 + 학기 미지정(공통)</b>만 내요. 학기가 바뀌면 지난 학기 오답은 기록을 남긴 채 자동 보관됩니다.</p>' +
       '<div class="row wrap" style="gap:5px">' + chips + '</div>' +
+      '<div class="row wrap" style="gap:5px;margin-top:6px">' + semChips + '</div>' +
+      (termChips ? '<div class="row wrap" style="gap:5px;margin-top:8px">' + termChips + '</div>' : '') +
       '<button class="fchip' + (set.carryGrade ? " on" : "") + '" data-act="carry" style="margin-top:8px">' +
-      '이전 학년 오답 이어 풀기 · ' + (set.carryGrade ? "켜짐" : "꺼짐") + '</button>' +
+      '이전 학기(학년) 오답 이어 풀기 · ' + (set.carryGrade ? "켜짐" : "꺼짐") + '</button>' +
       '</div>';
   }
 
@@ -995,7 +1006,7 @@
         : "") +
       reviewSettingsCard() +
       '<div class="sec"><div><h3>' + (st.startDone ? '오늘 누적오답 완료' : '오늘 다시 만날 글자') + '</h3><p>' +
-      (set.grade ? '학년 ' + esc(C.gradeLabel(set.grade)) + ' · ' : '') + '맞히면 3일 → 7일 → 15일 → 30일로 벌어져요</p></div>' +
+      (set.grade ? '학기 ' + esc(C.stageName(set.grade, set.semester)) + ' · ' : '') + '맞히면 3일 → 7일 → 15일 → 30일로 벌어져요</p></div>' +
       (st.due && !st.startDone ? '<button class="link" data-act="reviewstart">지금 복습 시작 ›</button>' : '') + '</div>' +
       '<div class="chars">' + dueHTML + "</div>" +
       (wrong.length ? '<div class="sec"><div><h3>틀린 글자</h3><p>많이 틀린 순서</p></div></div><div class="chars">' +
@@ -1073,7 +1084,7 @@
       : "오늘 학습에서 틀린 글자 <b>" + r.total + "개</b>를 마지막으로 한 번 더 확인합니다.";
     var chips = '<span class="chip acc">' + r.total + '글자</span>' +
       (isStart ? '<span class="chip g">학년 ' + esc(C.gradeLabel(set.grade)) + '</span>' : '') +
-      (isStart && set.grade && set.carryGrade ? '<span class="chip mean">이전 학년 이어 풀기</span>' : '');
+      (isStart && set.grade && set.carryGrade ? '<span class="chip mean">이전 학기 이어 풀기</span>' : '');
     app.innerHTML = topbar(isStart ? "🔁 누적 오답 복습" : "🎯 마무리 오답 테스트", { back: false }) +
       '<div class="shell quizbox">' +
       '<div class="card pad" style="margin-bottom:12px">' +
@@ -1289,12 +1300,17 @@
       case "sgrade":
         S.settings({ grade: el.getAttribute("data-v") || "" });
         render({ keepScroll: true });
-        toast("누적오답 학년: " + C.gradeLabel(S.settings().grade));
+        toast("누적오답 학기: " + C.stageName(S.settings().grade, S.settings().semester));
+        break;
+      case "ssemester":
+        S.settings({ semester: el.getAttribute("data-v") || "" });
+        render({ keepScroll: true });
+        toast("누적오답 학기: " + C.stageName(S.settings().grade, S.settings().semester));
         break;
       case "carry":
         S.settings({ carryGrade: !S.settings().carryGrade });
         render({ keepScroll: true });
-        toast("이전 학년 오답 이어 풀기: " + (S.settings().carryGrade ? "켜짐" : "꺼짐"));
+        toast("이전 학기 오답 이어 풀기: " + (S.settings().carryGrade ? "켜짐" : "꺼짐"));
         break;
       case "gradepick":
         window.scrollTo({ top: 0, behavior: "smooth" }); break;

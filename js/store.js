@@ -15,6 +15,18 @@
     var c = C();
     return c && c.normGrade ? c.normGrade(v) : String(v || "");
   }
+  function normSemester(v) {
+    var c = C();
+    if (c && c.normSemester) return c.normSemester(v);
+    var s = String(v === undefined || v === null ? "" : v).trim();
+    return (s === "1" || s === "2") ? s : "";
+  }
+  function stageOf(grade, semester) {
+    var c = C();
+    if (c && c.stageOf) return c.stageOf(grade, semester);
+    var g = normGrade(grade), s = normSemester(semester);
+    return g ? (s ? g + "-" + s : g) : "";
+  }
 
   function safeGet() {
     try { return global.localStorage ? global.localStorage.getItem(KEY) : null; }
@@ -38,7 +50,7 @@
       finalDay: "",         // 마지막으로 마무리 오답 테스트를 마친 날
       streak: 0,
       lastDay: "",
-      settings: { cap: "all", theme: "all", kind: "basic", role: "all", grade: "", carryGrade: false }
+      settings: { cap: "all", theme: "all", kind: "basic", role: "all", grade: "", semester: "", carryGrade: false }
     };
   }
 
@@ -95,7 +107,8 @@
     var s = load();
     if (!s.learned[c]) {
       s.learned[c] = today();
-      if (!s.attempts[c]) s.attempts[c] = { level: 0, due: plusDays(today(), 1), right: 0, wrong: 0, last: today(), grade: normGrade(s.settings.grade) };
+      if (!s.attempts[c]) s.attempts[c] = { level: 0, due: plusDays(today(), 1), right: 0, wrong: 0, last: today(),
+        grade: normGrade(s.settings.grade), semester: normSemester(s.settings.semester) };
       save();
     }
     return s.learned[c];
@@ -105,8 +118,9 @@
   function record(c, ok) {
     var s = load(), t = today();
     var g = normGrade(s.settings.grade);
+    var sem = normSemester(s.settings.semester);
     markDay();
-    if (!s.attempts[c]) s.attempts[c] = { level: 0, due: plusDays(t, 1), right: 0, wrong: 0, last: t, grade: g };
+    if (!s.attempts[c]) s.attempts[c] = { level: 0, due: plusDays(t, 1), right: 0, wrong: 0, last: t, grade: g, semester: sem };
     var a = s.attempts[c];
     if (ok) {
       a.right = (a.right || 0) + 1;
@@ -120,7 +134,8 @@
       a.wrong = (a.wrong || 0) + 1;
       a.level = 0;
       a.due = plusDays(t, INTERVALS[0]);
-      if (g) a.grade = g;                 /* 학년이 정해진 뒤에 틀리면 그 학년 기록으로 */
+      if (g) a.grade = g;                 /* 학년·학기가 정해진 뒤에 틀리면 그 학기 기록으로 */
+      if (sem) a.semester = sem;
       s.wrong[c] = (s.wrong[c] || 0) + 1;
       /* 마칠 때 마무리 오답 테스트 재료 — 그날 실제로 틀린 글자 */
       s.dayWrong[t] = s.dayWrong[t] || {};
@@ -138,25 +153,32 @@
     Object.keys(s.dayWrong || {}).forEach(function (d) { if (d < cutoff) delete s.dayWrong[d]; });
   }
 
-  /* 이 글자를 지금 학생에게 내도 되는가 — 같은 학년 · 학년 미지정(공통) · 이어 풀기 ON */
+  /* 이 글자를 지금 학생에게 내도 되는가 — 같은 학년(같은 학기·뒤 학기) · 학기 미지정 · 이어 풀기 ON */
   function inGrade(a, cur, carry) {
-    var c = normGrade(cur);
-    if (!c) return true;
-    var g = normGrade(a && a.grade);
-    if (!g) return true;
-    return g === c || !!carry;
+    var c = C();
+    var curStage = String(cur || "");
+    if (!curStage) return true;
+    var stage = a && a.grade ? stageOf(a.grade, a.semester) : "";
+    if (!stage) return true;
+    if (c && c.keepStage) return c.keepStage(stage, curStage, !!carry);
+    return stage === curStage || !!carry;
+  }
+  /* 지금 학생의 학기 코드(설정의 학년+학기) */
+  function currentStage(fromSettings) {
+    var st = fromSettings || load().settings;
+    return stageOf(st.grade, st.semester);
   }
 
   function dueList(day, opts) {
     opts = opts || {};
     var s = load(), t = day || today(), out = [];
-    var cur = opts.grade !== undefined ? normGrade(opts.grade) : normGrade(s.settings.grade);
+    var cur = opts.grade !== undefined ? stageOf(opts.grade, opts.semester) : currentStage(s.settings);
     var carry = opts.carry !== undefined ? !!opts.carry : !!s.settings.carryGrade;
     Object.keys(s.attempts).forEach(function (c) {
       var a = s.attempts[c];
       if (!a || !a.due || a.due > t) return;
       if (!inGrade(a, cur, carry)) return;
-      out.push({ c: c, due: a.due, level: a.level || 0, grade: a.grade || "" });
+      out.push({ c: c, due: a.due, level: a.level || 0, grade: a.grade || "", semester: a.semester || "" });
     });
     out.sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; });
     return out;
@@ -173,31 +195,51 @@
   function todayWrongs(opts) {
     opts = opts || {};
     var s = load(), t = today();
-    var cur = opts.grade !== undefined ? normGrade(opts.grade) : normGrade(s.settings.grade);
+    var cur = opts.grade !== undefined ? stageOf(opts.grade, opts.semester) : currentStage(s.settings);
     var carry = opts.carry !== undefined ? !!opts.carry : !!s.settings.carryGrade;
     var bucket = s.dayWrong[t] || {};
     var out = [];
     Object.keys(bucket).forEach(function (c) {
       var a = s.attempts[c] || {};
       if (!inGrade(a, cur, carry)) return;
-      out.push({ c: c, n: bucket[c], due: a.due || "", level: a.level || 0, grade: a.grade || "" });
+      out.push({ c: c, n: bucket[c], due: a.due || "", level: a.level || 0, grade: a.grade || "", semester: a.semester || "" });
     });
     out.sort(function (a, b) { return b.n - a.n; });
     return out;
   }
 
-  /* 이전 학년으로 보관된 오답 수 — 같은 학년·공통만 셈에서 뺀 나머지 */
-  function archivedCount() {
+  /* 이전 학기·다른 학년으로 보관된 오답 수 — 같은 학년(지금 학기·뒤 학기)·공통만 셈에서 뺀 나머지 */
+  function archivedCount(opts) {
+    opts = opts || {};
     var s = load();
-    var cur = normGrade(s.settings.grade);
-    if (!cur || s.settings.carryGrade) return 0;
-    var n = 0;
-    Object.keys(s.attempts).forEach(function (c) {
-      var a = s.attempts[c];
-      var g = normGrade(a && a.grade);
-      if (g && g !== cur) n += 1;
+    var cur = opts.grade !== undefined ? stageOf(opts.grade, opts.semester) : currentStage(s.settings);
+    var carry = opts.carry !== undefined ? !!opts.carry : !!s.settings.carryGrade;
+    if (!cur || carry) return 0;
+    return byTerm(opts).reduce(function (n, row) { return n + row.archived; }, 0);
+  }
+
+  /* 학기별 현황 — [{stage, rank, total, queued, archived}] (보관은 지금 설정의 학기 기준) */
+  function byTerm(opts) {
+    opts = opts || {};
+    var s = load();
+    var c = C();
+    var cur = opts.grade !== undefined ? stageOf(opts.grade, opts.semester) : currentStage(s.settings);
+    var carry = opts.carry !== undefined ? !!opts.carry : !!s.settings.carryGrade;
+    var map = {}, out = [];
+    Object.keys(s.attempts).forEach(function (ch) {
+      var a = s.attempts[ch] || {};
+      var stage = a.grade ? stageOf(a.grade, a.semester) : "";
+      var p = (c && c.stageParts) ? c.stageParts(stage) : null;
+      var sk = p ? p.stage : "";
+      var row = map[sk];
+      if (!row) row = map[sk] = { stage: sk, rank: p ? p.rank : 9999, total: 0, queued: 0, archived: 0 };
+      row.total += 1;
+      if (!inGrade(a, cur, carry)) row.archived += 1;
+      else row.queued += 1;
     });
-    return n;
+    Object.keys(map).forEach(function (k) { out.push(map[k]); });
+    out.sort(function (x, y) { return x.rank - y.rank; });
+    return out;
   }
 
   function startDone() { return load().startDay === today(); }
@@ -224,11 +266,12 @@
   function settings(patch) {
     var s = load();
     if (patch) {
-      ["cap", "theme", "kind", "role", "grade"].forEach(function (k) {
+      ["cap", "theme", "kind", "role", "grade", "semester"].forEach(function (k) {
         if (Object.prototype.hasOwnProperty.call(patch, k)) s.settings[k] = patch[k];
       });
       if (Object.prototype.hasOwnProperty.call(patch, "carryGrade")) s.settings.carryGrade = !!patch.carryGrade;
       s.settings.grade = normGrade(s.settings.grade);
+      s.settings.semester = normSemester(s.settings.semester);
       save();
     }
     return s.settings;
@@ -238,7 +281,8 @@
     INTERVALS: INTERVALS,
     load: load, save: save, reset: reset, today: today, plusDays: plusDays,
     learn: learn, isLearned: isLearned, record: record,
-    dueList: dueList, wrongList: wrongList, todayWrongs: todayWrongs, archivedCount: archivedCount,
+    dueList: dueList, wrongList: wrongList, todayWrongs: todayWrongs, archivedCount: archivedCount, byTerm: byTerm,
+    currentStage: currentStage,
     startDone: startDone, markStartDone: markStartDone,
     finalDone: finalDone, markFinalDone: markFinalDone,
     stats: stats, settings: settings

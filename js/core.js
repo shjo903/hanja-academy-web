@@ -804,9 +804,11 @@
       multi: (DATA.multi || []).length, head: (DATA.soundheads || []).length, pack: (DATA.packs || []).length };
   }
 
-  /* ---------- 학년 · 누적오답 (2026-12-06 #33660 1번 확정) ----------
-     오답에는 틀린 당시의 학년을 찍고, 시작 누적오답은 '지금 학년 + 학년 미지정(공통)'만 낸다.
-     이전 학년 오답은 기록을 남긴 채 보관하고, 선생님 설정에서 이어 풀기를 켜면 함께 낸다. */
+  /* ---------- 학년 · 학기 · 누적오답 (2026-12-07 #34055 학기별 보관) ----------
+     오답에는 틀린 당시의 학년·학기('중2' + '1' → '중2-1')를 찍고, 시작 누적오답은
+     '지금 학기 + 같은 학년의 뒤 학기 + 학기 미지정(공통)'만 낸다. 이전 학기·다른 학년 오답은
+     기록을 남긴 채 보관하고, 선생님 설정에서 이어 풀기를 켜면 함께 낸다.
+     학기 코드 순서(rank) = 학년번호×10 + 학기 → 중1-1=11 < 중1-2=12 < 중2-1=21 < … < 고1-2=42 */
   var GRADES = [
     { v: "", label: "공통", sub: "학년 미지정" },
     { v: "초1", label: "초1" }, { v: "초2", label: "초2" }, { v: "초3", label: "초3" },
@@ -826,6 +828,43 @@
     if (!s) return "공통";
     for (var i = 0; i < GRADES.length; i++) if (GRADES[i].v === s) return GRADES[i].label;
     return s;
+  }
+
+  var SCHOOL_BASE = { "초": -6, "중": 0, "고": 3 };
+  var STAGE_RE = /([초중고])\s*([1-6])\s*(?:[-–]\s*([12])(?![0-9]))?/;
+
+  function normSemester(v) {
+    var s = String(v === undefined || v === null ? "" : v).trim();
+    return (s === "1" || s === "2") ? s : "";
+  }
+  function semesterLabel(v) { var s = normSemester(v); return s ? s + "학기" : "학기 미정"; }
+  function stageParts(text) {
+    var m = String(text || "").match(STAGE_RE);
+    if (!m) return null;
+    var grade = m[1] + m[2];
+    var semester = m[3] ? m[3] : "";
+    return { grade: grade, semester: semester,
+             stage: semester ? grade + "-" + semester : grade,
+             rank: (SCHOOL_BASE[m[1]] + Number(m[2])) * 10 + (semester ? Number(semester) : 0) };
+  }
+  function termRank(text) { var p = stageParts(text); return p ? p.rank : null; }
+  /* '중2' + '1' → '중2-1', 학기 미정이면 '중2' */
+  function stageOf(grade, semester) {
+    var g = normGrade(grade);
+    if (!g) return "";
+    var s = normSemester(semester);
+    return s ? g + "-" + s : g;
+  }
+  function stageName(grade, semester) { return stageOf(grade, semester) || "공통"; }
+
+  /* 이 학기의 오답을 지금 내도 되는가 — 같은 학년(같은 학기·뒤 학기)·학기 미지정이면 true */
+  function keepStage(itemStage, studentStage, carry) {
+    if (carry) return true;
+    var a = stageParts(itemStage), b = stageParts(studentStage);
+    if (!a || !b) return true;
+    if (a.grade !== b.grade) return false;
+    if (!a.semester || !b.semester) return true;
+    return a.semester >= b.semester;
   }
 
   /* ---------- 누적오답 복습 문제 (글자 → 훈음 4지선다) ----------
@@ -895,7 +934,10 @@
     lookalike: lookalike, lookalikeGroup: lookalikeGroup, traps: traps, trap: trap,
     multiSenses: multiSenses, multiSense: multiSense, soundheads: soundheads, soundhead: soundhead,
     soundheadCount: soundheadCount, packs: packs, pack: pack, noteOf: noteOf, dictCounts: dictCounts,
-    gradeOptions: gradeOptions, normGrade: normGrade, gradeLabel: gradeLabel, reviewQuestion: reviewQuestion,
+    gradeOptions: gradeOptions, normGrade: normGrade, gradeLabel: gradeLabel,
+    normSemester: normSemester, semesterLabel: semesterLabel, stageParts: stageParts,
+    termRank: termRank, stageOf: stageOf, stageName: stageName, keepStage: keepStage,
+    reviewQuestion: reviewQuestion,
     shuffle: shuffle, rng: rng, summary: summary
   };
 })(typeof window !== "undefined" ? window : this);

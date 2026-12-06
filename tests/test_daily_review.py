@@ -136,6 +136,66 @@ class DailyReviewTest(unittest.TestCase):
         # 글자가 없으면 None
         self.assertEqual(js(self.ctx, "HanjaCore.reviewQuestion([], 1, {}) === null"), True)
 
+    # ---------- 학기별 보관 (2026-12-07 #34055) ----------
+    def test_term_stage(self):
+        self.assertEqual(js(self.ctx, "HanjaCore.termRank('중1-1')"), 11)
+        self.assertEqual(js(self.ctx, "HanjaCore.termRank('중1-2')"), 12)
+        self.assertEqual(js(self.ctx, "HanjaCore.termRank('중2-1')"), 21)
+        self.assertEqual(js(self.ctx, "HanjaCore.termRank('고1-2')"), 42)
+        self.assertEqual(js(self.ctx, "HanjaCore.termRank('중2')"), 20)
+        self.assertEqual(js(self.ctx, "HanjaCore.stageOf('중2','1')"), "중2-1")
+        self.assertEqual(js(self.ctx, "HanjaCore.stageOf('중2','')"), "중2")
+        self.assertEqual(js(self.ctx, "HanjaCore.stageName('중2','2')"), "중2-2")
+        self.assertEqual(js(self.ctx, "HanjaCore.stageName('','2')"), "공통")
+        self.assertEqual(js(self.ctx, "HanjaCore.normSemester('9')"), "")
+        # 같은 학년의 지난 학기만 보관한다
+        self.assertFalse(js(self.ctx, "HanjaCore.keepStage('중2-1','중2-2',false)"))
+        self.assertTrue(js(self.ctx, "HanjaCore.keepStage('중2-2','중2-2',false)"))
+        self.assertFalse(js(self.ctx, "HanjaCore.keepStage('중3-1','중2-2',false)"))
+        self.assertTrue(js(self.ctx, "HanjaCore.keepStage('중2-1','중2',false)"))
+        self.assertTrue(js(self.ctx, "HanjaCore.keepStage('중2-1','중2-2',true)"))
+
+    def _seed_terms(self):
+        self.ctx.eval("""
+        (function () {
+          var s = HanjaStore.load();
+          var t = HanjaStore.today();
+          s.attempts = {
+            '休': {level:0, due:'2020-01-01', right:1, wrong:2, last:t, grade:'중2', semester:'1'},
+            '沐': {level:1, due:'2020-01-01', right:1, wrong:1, last:t, grade:'중2', semester:'2'},
+            '林': {level:0, due:'2020-01-01', right:1, wrong:1, last:t, grade:'중1', semester:'1'},
+            '森': {level:0, due:'2020-01-01', right:1, wrong:1, last:t, grade:'', semester:''},
+            '酒': {level:0, due:'2999-01-01', right:1, wrong:1, last:t, grade:'중2', semester:'2'}
+          };
+          s.settings.grade = '중2';
+          s.settings.semester = '2';
+          s.settings.carryGrade = false;
+          HanjaStore.save();
+        })()
+        """)
+
+    def test_semester_filter(self):
+        self._seed_terms()
+        due = {x["c"] for x in j(self.ctx, "HanjaStore.dueList()")}
+        self.assertEqual(due, {"沐", "森"}, "같은 학기(중2-2) + 공통만")
+        self.assertEqual(js(self.ctx, "HanjaStore.currentStage()"), "중2-2")
+        rows = {r["stage"]: r for r in j(self.ctx, "HanjaStore.byTerm()")}
+        self.assertEqual(rows["중2-1"]["archived"], 1, "이전 학기(중2-1)는 보관")
+        self.assertEqual(rows["중1-1"]["archived"], 1, "다른 학년은 보관")
+        self.assertEqual(rows["중2-2"]["archived"], 0)
+        self.assertEqual(js(self.ctx, "HanjaStore.archivedCount()"), 2)
+        self.ctx.eval("HanjaStore.settings({carryGrade:true})")
+        self.assertEqual(js(self.ctx, "HanjaStore.archivedCount()"), 0)
+        self.assertEqual(len(j(self.ctx, "HanjaStore.dueList()")), 4, "이어 풀기면 예정일 지난 네 글자 모두")
+
+    def test_semester_stamped(self):
+        self.ctx.eval("HanjaStore.settings({grade:'중2', semester:'1'}); HanjaStore.record('佳', false)")
+        self.assertEqual(js(self.ctx, "HanjaStore.load().attempts['佳'].semester"), "1")
+        self.ctx.eval("HanjaStore.settings({semester:'2'}); HanjaStore.record('佳', false)")
+        self.assertEqual(js(self.ctx, "HanjaStore.load().attempts['佳'].semester"), "2")
+        s = j(self.ctx, "HanjaStore.settings()")
+        self.assertEqual((s["grade"], s["semester"]), ("중2", "2"))
+
     # ---------- 저장 ----------
     def test_settings_persist_grade(self):
         self.ctx.eval("HanjaStore.settings({grade:'초5', carryGrade:true})")
@@ -171,7 +231,9 @@ class DailyReviewTest(unittest.TestCase):
         self.assertIn("gateFinal(function () { showCtxResult(); })", ui)
         self.assertIn("function reviewSettingsCard(", ui)
         self.assertIn('data-act="sgrade"', ui)
+        self.assertIn('data-act="ssemester"', ui)
         self.assertIn('data-act="carry"', ui)
+        self.assertIn("이전 학기(학년) 오답 이어 풀기", ui)
         self.assertIn('data-act="reviewstart"', ui)
         self.assertIn('data-act="reviewbegin"', ui)
         self.assertIn('data-act="reviewdone"', ui)
