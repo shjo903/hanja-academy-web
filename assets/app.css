@@ -486,7 +486,9 @@ p{margin:0}
 /* ---------- 게임 ---------- */
 /* 2026-12-06 사용자 지시 — "아래위로 불필요한 게 많다. 꽉 찬 화면에 문제·단어만 심플하게"
    → 게임 머리는 한 줄(정보·점수·시간), 여백을 줄여 6쌍 판이 폰 화면을 채운다. */
-.gamebox{padding-top:14px}
+.gamebox{padding-top:14px;display:flex;flex-direction:column;min-height:calc(100dvh - 58px)}
+#gameRoot{flex:1;display:flex;flex-direction:column;min-height:0}
+#gameRoot > .arena{flex:1;display:flex;flex-direction:column;justify-content:center}
 .gsub{margin:0 0 6px;font-size:12px;font-weight:800;color:var(--acc-deep);background:var(--acc-tint);border-radius:10px;padding:5px 9px;display:inline-block}
 /* 학습 동선 — 마인드맵 아래 · 한자어 아래에서 다음 단계로 잇는 한 줄(2026-12-07 #34565) */
 .flowrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 2px;padding:7px 9px;border-radius:12px;background:var(--acc-tint);border:1px solid var(--acc-soft)}
