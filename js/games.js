@@ -78,14 +78,21 @@
         st.bestCombo = Math.max(st.bestCombo, st.combo);
         st.solved.push(d.target);
         try { S.learn(d.target); } catch (e) { }
-        if (msg) msg.innerHTML = "✅ " + d.formula + " = " + d.target + " (" + d.hun + " " + d.eum + ")";
+        if (msg) {
+          msg.innerHTML = "✅ " + d.formula + " = " + d.target + " (" + d.hun + " " + d.eum + ")";
+          msg.className = "combo big ok";
+        }
         updateHud();
-        nextTimer = setTimeout(function () { st.usedTiles = []; newRound(); }, 620);
+        nextTimer = setTimeout(function () { st.usedTiles = []; newRound(); }, 900);
       } else {
         st.combo = 0;
-        if (msg) msg.innerHTML = "❌ 다시! 부품의 뜻과 소리를 떠올려 보세요";
+        /* 2026-12-06 사용자 지시 — 틀렸을 때 정답을 바로 보여 주고, 읽을 시간을 더 준다 */
+        if (msg) {
+          msg.innerHTML = "❌ 정답은 " + esc(d.formula) + " = " + esc(d.target) + "(" + esc(d.hun + " " + d.eum) + ") · 부품의 뜻을 떠올려 보세요";
+          msg.className = "combo big";
+        }
         updateHud();
-        setTimeout(function () { st.slots = []; st.usedTiles = []; paint(); }, 520);
+        setTimeout(function () { st.slots = []; st.usedTiles = []; paint(); }, 2200);
       }
     }
     function updateHud() {

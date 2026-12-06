@@ -20,6 +20,47 @@
     clearTimeout(toastEl._t);
     toastEl._t = setTimeout(function () { toastEl.className = "toast"; }, 1700);
   }
+
+  /* ---------- 해설을 읽을 시간을 주고 자동으로 다음 문제 ----------
+     2026-12-06 사용자 지시 — "빈칸의 경우 틀렸을 때 설명이 밑에 있으니 잘 안 읽게 되고
+     너무 빨리 넘어감 … 문제 아래서 설명하고 보는 시간도 조금 늘려 줘" /
+     "자동넘김 안 되는 것도 있고 해설 볼 때도 자동 넘김되어야 됨".
+     · 정답 확인은 4초, 오답 해설은 11초 머문 뒤 다음 문제로 넘어간다.
+     · 화면을 떠나거나 [다음]을 먼저 누르면 바로 멈춘다(token 으로 낡은 타이머 차단). */
+  var QUIZ_AUTO_OK_MS = 4000;
+  var QUIZ_AUTO_EXPLAIN_MS = 11000;
+  var quizAuto = { id: 0, total: 0, left: 0, label: "", token: 0 };
+
+  function clearQuizAuto() {
+    quizAuto.token++;
+    if (quizAuto.id) { clearInterval(quizAuto.id); quizAuto.id = 0; }
+    quizAuto.left = 0;
+  }
+  function paintQuizAuto() {
+    var n = document.getElementById("quizAutoLeft");
+    if (n) n.textContent = "⏱ " + quizAuto.left + "초 뒤 " + quizAuto.label + " (지금 넘기려면 다음 단추)";
+  }
+  function armQuizAuto(ms, label, onDone) {
+    clearQuizAuto();
+    var secs = Math.round(Number(ms) / 1000);
+    if (!(secs > 0)) return 0;
+    var tok = quizAuto.token;
+    quizAuto.total = secs;
+    quizAuto.left = secs;
+    quizAuto.label = label || "다음 문제로";
+    paintQuizAuto();
+    var myId = setInterval(function () {
+      if (tok !== quizAuto.token) { clearInterval(myId); return; }
+      quizAuto.left--;
+      if (quizAuto.left <= 0) { clearQuizAuto(); onDone(); return; }
+      paintQuizAuto();
+    }, 1000);
+    quizAuto.id = myId;
+    return secs;
+  }
+  function quizAutoHtml() {
+    return '<div class="qauto" id="quizAutoHint"><span id="quizAutoLeft"></span></div>';
+  }
   function capValue() { var s = S.settings(); return s.cap; }
   function capLabel() {
     var v = capValue();
@@ -515,10 +556,13 @@
     var fb = "";
     if (q.answered) {
       var ok = q.pick === qq.answer;
-      fb = '<div class="fb ' + (ok ? "ok" : "no") + '"><b>' + (ok ? "정답이에요!" : "아쉬워요 — 정답은 " + qq.char + " (" + qq.hunEum + ")") + "</b>" +
+      /* 2026-12-06 사용자 지시 — 해설은 보기 아래가 아니라 문제(빈칸 조합식) 바로 아래.
+         정답·이야기·팁을 크게 보여 주고 보기 단추들을 아래로 밀어낸다. */
+      fb = '<div class="fb qfb ' + (ok ? "ok" : "no") + '"><b>' + (ok ? "✅ 정답! " : "정답은 ") + qq.char + " (" + qq.hunEum + ")" + "</b>" +
         esc(qq.formula) + " = " + qq.char + " · " + esc(qq.story || "") +
         (qq.tip ? '<div style="margin-top:4px;font-weight:800">💡 ' + esc(qq.tip) + "</div>" : "") +
-        '<div class="row" style="margin-top:8px"><button class="btn sm soft" data-act="char" data-c="' + qq.char + '">' + qq.char + " 카드 보기 ›</button></div></div>";
+        '<div class="row" style="margin-top:8px"><button class="btn sm soft" data-act="char" data-c="' + qq.char + '">' + qq.char + " 카드 보기 ›</button></div>" +
+        quizAutoHtml() + "</div>";
     }
     var hint = "";
     if (!q.answered) {
@@ -538,16 +582,16 @@
       '<span class="cnt">' + (q.i + 1) + " / " + q.total + "</span></div>" +
       '<div class="formula">' + boxes + '<span class="fop">=</span><span class="fbox blank' + (filled ? " filled" : "") + '">' + (filled ? qq.char : "□") + "</span></div>" +
       '<p class="qtext">' + esc(qq.formula) + " — 빈칸에 들어갈 한자의 훈음을 고르세요</p>" +
+      fb +
       hint +
-      '<div class="opts">' + opts + "</div>" + fb +
+      '<div class="opts">' + opts + "</div>" +
       '<div class="qfoot">' +
       (q.answered ? '<button class="btn primary lg grow" data-act="combonext">' + (q.i + 1 >= q.total ? "결과 보기" : "다음 문제 ›") + "</button>" : "") +
       "</div>" +
       '<p class="tiny muted center" style="margin-top:10px">뜻으로 합쳐진 글자(회의자)와 소리를 빌린 글자(형성자)를 함께 만나요.</p>' +
       "</div>";
   }
-  function comboResult() {
-    var q = ui.quiz;
+  function comboResult() {    var q = ui.quiz;
     app.innerHTML = topbar("② 조합식 결과", { back: true }) +
       '<div class="shell quizbox"><div class="arena gresult">' +
       '<div class="big">' + q.right + " / " + q.total + "</div>" +
@@ -596,10 +640,10 @@
     }).join("");
     var fb = "";
     if (cur.answered) {
-      fb = '<div class="fb ok"><b>좋아요! 같은 글자도 뜻이 갈린다는 걸 잡았어요.</b>' +
+      fb = '<div class="fb ok qfb"><b>좋아요! 같은 글자도 뜻이 갈린다는 걸 잡았어요.</b>' +
         cur.groups.map(function (g) {
           return "[" + esc(g.hun) + "] " + g.words.map(function (w) { return w.hanja + "(" + w.read + ")"; }).join(" · ");
-        }).join("<br>") + "</div>";
+        }).join("<br>") + quizAutoHtml() + "</div>";
     }
     app.innerHTML = topbar("③ 한자어 확장", { back: true }) +
       '<div class="shell quizbox">' +
@@ -664,7 +708,9 @@
         '<span class="h">' + o.h + "</span>" +
         (q.answered ? '<span class="m">' + esc(o.m) + "</span>" : '<span class="m">' + (i === qq.answer ? "" : "") + "</span>") + "</button>";
     }).join("");
-    var fb = q.answered ? '<div class="fb ' + (q.pick === qq.answer ? "ok" : "no") + '"><b>' + (q.pick === qq.answer ? "맞았어요!" : "다시 볼까요") + "</b>" + esc(qq.why) + "</div>" : "";
+    var fb = q.answered ? '<div class="fb qfb ' + (q.pick === qq.answer ? "ok" : "no") + '"><b>' +
+      (q.pick === qq.answer ? "✅ 맞았어요! " : "정답은 ") + qq.options[qq.answer].h + " (" + esc(qq.options[qq.answer].m) + ")" + "</b>" +
+      esc(qq.why) + quizAutoHtml() + "</div>" : "";
     app.innerHTML = topbar("④ 동음이의어 문맥", { back: true }) +
       '<div class="shell quizbox">' +
       '<div class="qhead"><span class="pill">④ 문맥 빈칸</span>' +
@@ -672,7 +718,8 @@
       '<span class="cnt">' + (q.i + 1) + " / " + q.total + "</span></div>" +
       '<p class="sentence">' + sent + "</p>" +
       '<p class="qtext">소리는 같은데 한자가 다른 말 — 문맥에 맞는 쪽을 고르세요</p>' +
-      '<div class="ctxopts">' + opts + "</div>" + fb +
+      fb +
+      '<div class="ctxopts">' + opts + "</div>" +
       '<div class="qfoot">' + (q.answered ? '<button class="btn primary lg grow" data-act="ctxnext">' + (q.i + 1 >= q.total ? "결과 보기" : "다음 ›") + "</button>" : "") +
       "</div>" +
       (q.answered ? "" : '<div class="card pad small muted" style="margin-top:14px">💡 낱자 풀이와 뜻은 답을 고른 뒤에 열려요.</div>') +
@@ -913,6 +960,7 @@
 
   /* ---------- 라우터 ---------- */
   function route() {
+    clearQuizAuto();
     if (ui.stopGame) { try { ui.stopGame(); } catch (e) { } ui.stopGame = null; }
     var h = (location.hash || "#/").replace(/^#\/?/, "");
     var p = h.split("/").filter(Boolean);
@@ -1020,9 +1068,13 @@
         if (ok) q.right++; else q.wrong.push(q.q.char);
         S.record(q.q.char, ok);
         render({ keepScroll: true });
+        /* 정답은 짧게, 오답 해설은 길게 보여 준 뒤 다음 문제로 (2026-12-06) */
+        armQuizAuto(ok ? QUIZ_AUTO_OK_MS : QUIZ_AUTO_EXPLAIN_MS,
+          q.i + 1 >= q.total ? "결과로" : "다음 문제로",
+          function () { q.i++; nextComboQ(); render({ keepScroll: true }); });
         break;
       }
-      case "combonext": q.i++; nextComboQ(); render({ keepScroll: true }); break;
+      case "combonext": clearQuizAuto(); q.i++; nextComboQ(); render({ keepScroll: true }); break;
       case "comboagain": startCombo(); render(); break;
       case "wordpick": {
         var cur = ui.quiz && ui.quiz.cur;
@@ -1043,6 +1095,8 @@
           if (Object.keys(cur2.placed).length === cur2.words.length) cur2.answered = true;
           if (cur2.answered) ui.quiz.right++;
           render({ keepScroll: true });
+          if (cur2.answered) armQuizAuto(6000, q.i + 1 >= q.total ? "결과로" : "다음 단원으로",
+            function () { q.i++; nextWordsQ(); render({ keepScroll: true }); });
         } else {
           cur2.mistakes++;
           cur2.lastWrong = cur2.sel;
@@ -1053,7 +1107,7 @@
         }
         break;
       }
-      case "wordsnext": q.i++; nextWordsQ(); render({ keepScroll: true }); break;
+      case "wordsnext": clearQuizAuto(); q.i++; nextWordsQ(); render({ keepScroll: true }); break;
       case "wordsagain": startWords(); render(); break;
       case "ctxopt": {
         if (!q || q.answered) break;
@@ -1062,13 +1116,17 @@
         var cok = ci === q.q.answer;
         if (cok) q.right++;
         render({ keepScroll: true });
+        /* 정답은 짧게, 오답 해설은 길게 보여 준 뒤 다음 문제로 (2026-12-06) */
+        armQuizAuto(cok ? QUIZ_AUTO_OK_MS : QUIZ_AUTO_EXPLAIN_MS,
+          q.i + 1 >= q.total ? "결과로" : "다음 문제로",
+          function () { q.i++; nextCtxQ(); render({ keepScroll: true }); });
         break;
       }
       case "showpart":
       case "showparts":
         if (q) { q.showParts = !q.showParts; render({ keepScroll: true }); }
         break;
-      case "ctxnext": q.i++; nextCtxQ(); render({ keepScroll: true }); break;
+      case "ctxnext": clearQuizAuto(); q.i++; nextCtxQ(); render({ keepScroll: true }); break;
       case "ctxagain": startCtx(); render(); break;
       case "reset":
         if (window.confirm("학습 기록을 모두 지울까요? 되돌릴 수 없어요.")) { S.reset(); toast("기록을 지웠어요"); render(); }

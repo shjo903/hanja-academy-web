@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 """한자끝판왕 전체 검사 실행.
 
-    python3 tests/run_all.py            # 데이터 + 로직 + 화면(스크린샷 포함)
+    python3 tests/run_all.py            # 데이터 + 로직 + 해설 규칙 + 화면(스크린샷 포함)
     python3 tests/run_all.py --no-ui    # 브라우저 없이 데이터·로직만
 """
 import os
+import subprocess
 import sys
 import unittest
 
@@ -23,4 +24,6 @@ if __name__ == "__main__":
         total.addTests(suite.loadTestsFromName(m))
     result = unittest.TextTestRunner(verbosity=2).run(total)
     print("\n스크린샷:", os.path.join(APP, "screens"))
-    sys.exit(0 if result.wasSuccessful() else 1)
+    # 해설 위치·체류 시간 검사(2026-12-06) — 단순 스크립트라 따로 실행한다
+    extra = subprocess.run([sys.executable, os.path.join(HERE, "test_explain.py")], cwd=HERE)
+    sys.exit(0 if result.wasSuccessful() and extra.returncode == 0 else 1)

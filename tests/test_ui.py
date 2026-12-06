@@ -939,6 +939,42 @@ class UiTest(unittest.TestCase):
         self.assertIn(hanja, pg.eval_on_selector(".sentence", "el=>el.innerText"))
         pg.screenshot(path=os.path.join(SCREENS, "test_quiz_context_phone.png"), full_page=True)
 
+    # ---------- 2026-12-06 — 해설 위치·체류 시간·자동 넘김 ----------
+    def test_explanation_above_choices(self):
+        """틀린 설명은 보기 단추 아래가 아니라 문제 바로 아래(보기를 밀어냄)에, 읽을 시간은 11초."""
+        pg = self.page()
+        self.open(pg, "#/quiz/combo")
+        ans = pg.evaluate("window.__hanjaUI.quiz.q.answer")
+        wrong = (ans + 1) % 4
+        pg.click(".opt >> nth=%d" % wrong)
+        pg.wait_for_timeout(300)
+        box = pg.evaluate("""() => {
+          var fb = document.querySelector('.fb.qfb');
+          var qtext = document.querySelector('.qtext');
+          var opts = document.querySelector('.opts');
+          var auto = document.getElementById('quizAutoLeft');
+          return { fb: fb.getBoundingClientRect().top, q: qtext.getBoundingClientRect().top,
+                   opt: opts.getBoundingClientRect().top, auto: auto ? auto.innerText : '',
+                   no: fb.classList.contains('no') };
+        }""")
+        self.assertTrue(box["no"], "틀림 표시")
+        self.assertGreaterEqual(box["fb"], box["q"] - 1, "해설은 문제 아래")
+        self.assertLessEqual(box["fb"], box["opt"] - 1, "해설이 보기 단추보다 위")
+        self.assertIn("11초 뒤", box["auto"], "오답 해설 체류 11초")
+        pg.screenshot(path=os.path.join(SCREENS, "test_explain_above_choices_phone.png"), full_page=True)
+
+    def test_correct_auto_next(self):
+        """정답 확인(4초) 뒤 다음 문제로 저절로 넘어간다 — 예전에는 [다음]을 꼭 누러야 했다."""
+        pg = self.page()
+        self.open(pg, "#/quiz/context")
+        ans = pg.evaluate("window.__hanjaUI.quiz.q.answer")
+        pg.click(".ctxopt >> nth=%d" % ans)
+        pg.wait_for_timeout(300)
+        cnt = pg.eval_on_selector(".qhead .cnt", "el=>el.innerText")
+        self.assertIn("1 / ", cnt)
+        pg.wait_for_timeout(4400)
+        self.assertIn("2 / ", pg.eval_on_selector(".qhead .cnt", "el=>el.innerText"), "4초 뒤 자동 넘김")
+
     # ---------- ⑤ 게임 ----------
     def test_game_combo(self):
         pg = self.page()
@@ -958,6 +994,28 @@ class UiTest(unittest.TestCase):
         pg.wait_for_timeout(500)
         self.assertGreater(int(pg.eval_on_selector("#gcScore", "el=>el.innerText")), 0, "합체 성공 → 점수")
         pg.screenshot(path=os.path.join(SCREENS, "test_game_combo_phone.png"), full_page=True)
+
+    def test_game_combo_wrong_shows_answer(self):
+        """틀린 부품을 넣으면 정답 조합식을 크게(combo big) 보여 주고 2.2초 머문다."""
+        pg = self.page()
+        self.open(pg, "#/game/combo")
+        info = pg.evaluate("""() => {
+            var root = document.getElementById('gameRoot');
+            return { need: root.__st.data.need, tiles: root.__tiles.map(function (t) { return t.c; }) };
+        }""")
+        picks = [i for i, c in enumerate(info["tiles"]) if c not in info["need"]][:len(info["need"])]
+        self.assertEqual(len(picks), len(info["need"]), "방해 부품 충분")
+        for i in picks:
+            pg.click('#gameRoot [data-tile="%d"]' % i)
+            pg.wait_for_timeout(90)
+        pg.wait_for_timeout(300)
+        msg = pg.evaluate("""() => { var m = document.getElementById('gcMsg');
+          return m ? { txt: m.innerText, cls: m.className } : null; }""")
+        self.assertIn("정답은", msg["txt"], "틀렸을 때 정답")
+        self.assertIn("big", msg["cls"], "크게 표시")
+        pg.wait_for_timeout(900)
+        self.assertIn("정답은", pg.eval_on_selector("#gcMsg", "el=>el.innerText"), "읽을 시간 유지")
+        pg.screenshot(path=os.path.join(SCREENS, "test_game_combo_wrong_phone.png"), full_page=True)
 
     def test_game_match(self):
         """6쌍 줄긋기 — 좌우 6장씩, 차례로 눌러야 선이 그어지고 틀리면 감점."""
