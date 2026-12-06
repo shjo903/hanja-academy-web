@@ -449,6 +449,16 @@ p{margin:0}
 .gslot .gw.right{border-color:var(--ok);background:var(--ok-soft)}
 .gslot .gw.wrong{border-color:var(--no);background:var(--no-soft)}
 
+/* 🔁 누적오답 복습 · 🎯 마무리 오답 테스트 (2026-12-06) */
+.rlist{display:grid;gap:6px;margin-top:6px}
+.rrow{
+  display:grid;grid-template-columns:36px 1fr auto;gap:8px;align-items:center;
+  background:var(--acc-tint);border:1px solid var(--line);border-radius:12px;padding:7px 10px;
+}
+.rrow .rc{font-family:var(--serif);font-size:24px;line-height:1;text-align:center}
+.rrow .rh2{font-size:12.5px;font-weight:800;color:var(--ink2)}
+.rrow i{font-style:normal;font-size:11px;font-weight:900;color:var(--acc-deep);background:#fff;border-radius:999px;padding:3px 8px}
+
 /* ---------- 게임 ---------- */
 /* 2026-12-06 사용자 지시 — "아래위로 불필요한 게 많다. 꽉 찬 화면에 문제·단어만 심플하게"
    → 게임 머리는 한 줄(정보·점수·시간), 여백을 줄여 6쌍 판이 폰 화면을 채운다. */

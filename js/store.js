@@ -1,10 +1,20 @@
 /* 한자끝판왕 · 학습 기록 저장 (localStorage)
    - 오답은 D+1 · D+3 · D+7 · D+15 · D+30 간격으로 다시 만난다(망각 방어).
+   - 2026-12-06 수업 시작 누적오답 · 마칠 때 마무리 오답 테스트 · 새 학년 오답 보관:
+     · 오답(attempts)에는 틀린 당시의 학년(grade)을 찍는다. 학년이 비면 '공통'으로 어느 학년에서나 낸다.
+     · 그날 실제로 틀린 글자는 dayWrong[날짜]에 따로 모아 마무리 오답 테스트 재료로 쓴다.
+     · 시작 복습·마무리 테스트는 하루 한 번(startDay·finalDay)만 안내한다.
    - 저장이 막힌 환경(파일 직접 열기 등)에서도 앱이 멈추지 않도록 메모리 대체 저장을 둔다. */
 (function (global) {
   var KEY = "hanja.v1";
   var INTERVALS = [1, 3, 7, 15, 30];
   var mem = null;
+
+  function C() { return global.HanjaCore; }
+  function normGrade(v) {
+    var c = C();
+    return c && c.normGrade ? c.normGrade(v) : String(v || "");
+  }
 
   function safeGet() {
     try { return global.localStorage ? global.localStorage.getItem(KEY) : null; }
@@ -20,12 +30,15 @@
     return {
       v: 1,
       learned: {},          // 글자 → 처음 익힌 날
-      attempts: {},         // 글자 → {level, due, right, wrong, last}
+      attempts: {},         // 글자 → {level, due, right, wrong, last, grade}
       wrong: {},            // 틀린 글자 → 횟수
       days: {},             // 날짜 → 푼 문제 수
+      dayWrong: {},         // 날짜 → { 글자: 틀린 횟수 }  (마무리 오답 테스트)
+      startDay: "",         // 마지막으로 시작 누적오답을 마친 날
+      finalDay: "",         // 마지막으로 마무리 오답 테스트를 마친 날
       streak: 0,
       lastDay: "",
-      settings: { cap: "all", theme: "all", kind: "basic", role: "all" }
+      settings: { cap: "all", theme: "all", kind: "basic", role: "all", grade: "", carryGrade: false }
     };
   }
 
@@ -41,6 +54,9 @@
           d.attempts = p.attempts || {};
           d.wrong = p.wrong || {};
           d.days = p.days || {};
+          d.dayWrong = (p.dayWrong && typeof p.dayWrong === "object") ? p.dayWrong : {};
+          d.startDay = p.startDay || "";
+          d.finalDay = p.finalDay || "";
           d.streak = p.streak || 0;
           d.lastDay = p.lastDay || "";
           d.settings = Object.assign(d.settings, p.settings || {});
@@ -79,7 +95,7 @@
     var s = load();
     if (!s.learned[c]) {
       s.learned[c] = today();
-      if (!s.attempts[c]) s.attempts[c] = { level: 0, due: plusDays(today(), 1), right: 0, wrong: 0, last: today() };
+      if (!s.attempts[c]) s.attempts[c] = { level: 0, due: plusDays(today(), 1), right: 0, wrong: 0, last: today(), grade: normGrade(s.settings.grade) };
       save();
     }
     return s.learned[c];
@@ -88,8 +104,9 @@
 
   function record(c, ok) {
     var s = load(), t = today();
+    var g = normGrade(s.settings.grade);
     markDay();
-    if (!s.attempts[c]) s.attempts[c] = { level: 0, due: plusDays(t, 1), right: 0, wrong: 0, last: t };
+    if (!s.attempts[c]) s.attempts[c] = { level: 0, due: plusDays(t, 1), right: 0, wrong: 0, last: t, grade: g };
     var a = s.attempts[c];
     if (ok) {
       a.right = (a.right || 0) + 1;
@@ -103,7 +120,12 @@
       a.wrong = (a.wrong || 0) + 1;
       a.level = 0;
       a.due = plusDays(t, INTERVALS[0]);
+      if (g) a.grade = g;                 /* 학년이 정해진 뒤에 틀리면 그 학년 기록으로 */
       s.wrong[c] = (s.wrong[c] || 0) + 1;
+      /* 마칠 때 마무리 오답 테스트 재료 — 그날 실제로 틀린 글자 */
+      s.dayWrong[t] = s.dayWrong[t] || {};
+      s.dayWrong[t][c] = (s.dayWrong[t][c] || 0) + 1;
+      pruneDayWrong(s, t);
     }
     a.last = t;
     s.days[t] = (s.days[t] || 0) + 1;
@@ -111,21 +133,77 @@
     return a;
   }
 
-  function dueList(day) {
+  function pruneDayWrong(s, t) {
+    var cutoff = plusDays(t, -7);
+    Object.keys(s.dayWrong || {}).forEach(function (d) { if (d < cutoff) delete s.dayWrong[d]; });
+  }
+
+  /* 이 글자를 지금 학생에게 내도 되는가 — 같은 학년 · 학년 미지정(공통) · 이어 풀기 ON */
+  function inGrade(a, cur, carry) {
+    var c = normGrade(cur);
+    if (!c) return true;
+    var g = normGrade(a && a.grade);
+    if (!g) return true;
+    return g === c || !!carry;
+  }
+
+  function dueList(day, opts) {
+    opts = opts || {};
     var s = load(), t = day || today(), out = [];
+    var cur = opts.grade !== undefined ? normGrade(opts.grade) : normGrade(s.settings.grade);
+    var carry = opts.carry !== undefined ? !!opts.carry : !!s.settings.carryGrade;
     Object.keys(s.attempts).forEach(function (c) {
       var a = s.attempts[c];
-      if (a && a.due && a.due <= t) out.push({ c: c, due: a.due, level: a.level || 0 });
+      if (!a || !a.due || a.due > t) return;
+      if (!inGrade(a, cur, carry)) return;
+      out.push({ c: c, due: a.due, level: a.level || 0, grade: a.grade || "" });
     });
     out.sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; });
     return out;
   }
+
   function wrongList() {
     var s = load(), out = [];
     Object.keys(s.wrong || {}).forEach(function (c) { out.push({ c: c, n: s.wrong[c] }); });
     out.sort(function (a, b) { return b.n - a.n; });
     return out;
   }
+
+  /* 그날 실제로 틀린 글자 — 마무리 오답 테스트 재료 (학년 필터) */
+  function todayWrongs(opts) {
+    opts = opts || {};
+    var s = load(), t = today();
+    var cur = opts.grade !== undefined ? normGrade(opts.grade) : normGrade(s.settings.grade);
+    var carry = opts.carry !== undefined ? !!opts.carry : !!s.settings.carryGrade;
+    var bucket = s.dayWrong[t] || {};
+    var out = [];
+    Object.keys(bucket).forEach(function (c) {
+      var a = s.attempts[c] || {};
+      if (!inGrade(a, cur, carry)) return;
+      out.push({ c: c, n: bucket[c], due: a.due || "", level: a.level || 0, grade: a.grade || "" });
+    });
+    out.sort(function (a, b) { return b.n - a.n; });
+    return out;
+  }
+
+  /* 이전 학년으로 보관된 오답 수 — 같은 학년·공통만 셈에서 뺀 나머지 */
+  function archivedCount() {
+    var s = load();
+    var cur = normGrade(s.settings.grade);
+    if (!cur || s.settings.carryGrade) return 0;
+    var n = 0;
+    Object.keys(s.attempts).forEach(function (c) {
+      var a = s.attempts[c];
+      var g = normGrade(a && a.grade);
+      if (g && g !== cur) n += 1;
+    });
+    return n;
+  }
+
+  function startDone() { return load().startDay === today(); }
+  function markStartDone() { var s = load(); s.startDay = today(); save(); }
+  function finalDone() { return load().finalDay === today(); }
+  function markFinalDone() { var s = load(); s.finalDay = today(); save(); }
 
   function stats() {
     var s = load(), t = today();
@@ -135,16 +213,22 @@
       today: s.days[t] || 0,
       streak: s.streak || 0,
       wrong: Object.keys(s.wrong || {}).length,
-      due: dueList(t).length
+      due: dueList(t).length,
+      archived: archivedCount(),
+      todayWrong: todayWrongs().length,
+      startDone: startDone(),
+      finalDone: finalDone()
     };
   }
 
   function settings(patch) {
     var s = load();
     if (patch) {
-      ["cap", "theme", "kind", "role"].forEach(function (k) {
+      ["cap", "theme", "kind", "role", "grade"].forEach(function (k) {
         if (Object.prototype.hasOwnProperty.call(patch, k)) s.settings[k] = patch[k];
       });
+      if (Object.prototype.hasOwnProperty.call(patch, "carryGrade")) s.settings.carryGrade = !!patch.carryGrade;
+      s.settings.grade = normGrade(s.settings.grade);
       save();
     }
     return s.settings;
@@ -154,6 +238,9 @@
     INTERVALS: INTERVALS,
     load: load, save: save, reset: reset, today: today, plusDays: plusDays,
     learn: learn, isLearned: isLearned, record: record,
-    dueList: dueList, wrongList: wrongList, stats: stats, settings: settings
+    dueList: dueList, wrongList: wrongList, todayWrongs: todayWrongs, archivedCount: archivedCount,
+    startDone: startDone, markStartDone: markStartDone,
+    finalDone: finalDone, markFinalDone: markFinalDone,
+    stats: stats, settings: settings
   };
 })(typeof window !== "undefined" ? window : this);

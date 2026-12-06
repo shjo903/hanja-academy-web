@@ -211,6 +211,9 @@
     if (opts && opts.keepScroll) window.scrollTo(0, y);
   }
 
+  /* 다음 문제·다음 카드로 넘어갈 때는 항상 맨 위부터 (2026-12-06 #33898) */
+  function nextView() { window.scrollTo(0, 0); render(); }
+
   /* ---------- 홈 ---------- */
   function viewHome() {
     var set = S.settings(), stats = S.stats();
@@ -344,6 +347,13 @@
 
       '<div class="sec"><div><h3>복습</h3><p>틀린 글자는 1·3·7·15·30일 뒤 다시</p></div>' +
       '<button class="link" data-act="goto" data-go="#/review">복습 노트 ›</button></div>' +
+      (stats.due && !stats.startDone
+        ? '<button class="card pad row" data-act="reviewstart" style="width:100%;gap:10px;text-align:left;margin-bottom:8px">' +
+          '<span class="grow"><b>🔁 오늘의 누적 오답 복습</b>' +
+          '<span class="tiny muted" style="display:block;margin-top:2px">복습 예정 ' + stats.due + '개 · 먼저 콜고 학습으로' +
+          (stats.archived ? ' · 이전 학년 보관 ' + stats.archived + '개' : '') + '</span></span>' +
+          '<span class="arw" style="font-size:16px;color:#C9B79E">›</span></button>'
+        : "") +
       '<div class="card pad small muted">오늘 다시 만날 글자 <b>' + stats.due + "개</b> · 틀린 글자 <b>" + stats.wrong + "</b>개</div>" +
 
       '<div class="foot"><span>기본자 ' + sum.basics + " · 파생 " + sum.derived + " · 한자어 " + sum.words + " · 소리지도 " + sum.maps + " · 급수는 시범용 추정값</span>" +
@@ -536,6 +546,7 @@
     q.showParts = false;
   }
   function viewCombo() {
+    if (gateStart()) return;
     if (!ui.quiz || ui.quiz.mode !== "combo") startCombo();
     var q = ui.quiz;
     if (q.i >= q.total) return comboResult();
@@ -588,10 +599,14 @@
       '<div class="qfoot">' +
       (q.answered ? '<button class="btn primary lg grow" data-act="combonext">' + (q.i + 1 >= q.total ? "결과 보기" : "다음 문제 ›") + "</button>" : "") +
       "</div>" +
-      '<p class="tiny muted center" style="margin-top:10px">뜻으로 합쳐진 글자(회의자)와 소리를 빌린 글자(형성자)를 함께 만나요.</p>' +
       "</div>";
   }
-  function comboResult() {    var q = ui.quiz;
+  function comboResult() {
+    if (gateFinal(function () { showComboResult(); })) return;
+    showComboResult();
+  }
+  function showComboResult() {
+    var q = ui.quiz;
     app.innerHTML = topbar("② 조합식 결과", { back: true }) +
       '<div class="shell quizbox"><div class="arena gresult">' +
       '<div class="big">' + q.right + " / " + q.total + "</div>" +
@@ -621,6 +636,7 @@
     q.cur = { char: ch, groups: groups, words: C.shuffle(words), placed: {}, sel: null, mistakes: 0, answered: false };
   }
   function viewWords() {
+    if (gateStart()) return;
     if (!ui.quiz || ui.quiz.mode !== "words") startWords();
     var q = ui.quiz;
     if (q.i >= q.total) return wordsResult();
@@ -659,10 +675,13 @@
       (cur.answered ? '<button class="btn primary lg grow" data-act="wordsnext">' + (q.i + 1 >= q.total ? "결과 보기" : "다음 ›") + "</button>" : "") +
       "</div>" +
       '<p class="tiny muted center" style="margin-top:10px">한자어를 누른 뒤, 뜻 칸을 누르면 들어가요.</p>' +
-      '<div class="card pad small muted" style="margin-top:12px;line-height:1.6">💡 같은 글자도 쓰임에 따라 뜻이 갈려요. 낱자의 훈을 떠올리며 어느 칸에 맞는지 생각해 보세요.</div>' +
       "</div>";
   }
   function wordsResult() {
+    if (gateFinal(function () { showWordsResult(); })) return;
+    showWordsResult();
+  }
+  function showWordsResult() {
     app.innerHTML = topbar("③ 결과", { back: true }) +
       '<div class="shell quizbox"><div class="arena gresult"><div class="big">' + ui.quiz.total + "단원</div>" +
       "<p>같은 글자, 다른 뜻 — 이 감각이 한자어 독해의 힘이에요.</p>" +
@@ -685,16 +704,12 @@
     q.pick = null;
   }
   function viewCtx() {
+    if (gateStart()) return;
     if (!ui.quiz || ui.quiz.mode !== "ctx") startCtx();
     var q = ui.quiz;
     if (q.i >= q.total) {
-      app.innerHTML = topbar("④ 결과", { back: true }) +
-        '<div class="shell quizbox"><div class="arena gresult"><div class="big">' + q.right + " / " + q.total + "</div>" +
-        "<p>문맥을 보고 한자를 고르는 힘, 그게 독해예요.</p>" +
-        '<div class="row"><button class="btn primary" data-act="ctxagain">다시</button>' +
-        '<button class="btn" data-act="goto" data-go="#/games">⑤ 게임</button>' +
-        '<button class="btn" data-act="home">홈</button></div></div></div>';
-      return;
+      if (gateFinal(function () { showCtxResult(); })) return;
+      return showCtxResult();
     }
     var qq = q.q;
     var sent = esc(qq.sentence).replace("___", '<span class="bl">' + (q.answered ? esc(qq.options[qq.answer].h) : "○○") + "</span>");
@@ -722,8 +737,18 @@
       '<div class="ctxopts">' + opts + "</div>" +
       '<div class="qfoot">' + (q.answered ? '<button class="btn primary lg grow" data-act="ctxnext">' + (q.i + 1 >= q.total ? "결과 보기" : "다음 ›") + "</button>" : "") +
       "</div>" +
-      (q.answered ? "" : '<div class="card pad small muted" style="margin-top:14px">💡 낱자 풀이와 뜻은 답을 고른 뒤에 열려요.</div>') +
       "</div>";
+  }
+
+  /* ④ 결과 — 마무리 오답 테스트를 거친 뒤 보여 줄 결과 화면 */
+  function showCtxResult() {
+    var q = ui.quiz;
+    app.innerHTML = topbar("④ 결과", { back: true }) +
+      '<div class="shell quizbox"><div class="arena gresult"><div class="big">' + q.right + " / " + q.total + "</div>" +
+      "<p>문맥을 보고 한자를 고르는 힘, 그게 독해예요.</p>" +
+      '<div class="row"><button class="btn primary" data-act="ctxagain">다시</button>' +
+      '<button class="btn" data-act="goto" data-go="#/games">⑤ 게임</button>' +
+      '<button class="btn" data-act="home">홈</button></div></div></div>';
   }
 
   /* ---------- ⑤ 이야기 · 게임 ---------- */
@@ -931,9 +956,26 @@
       '<div class="shell home dict">' + dictTabs(kind) + body + "</div>";
   }
 
+  /* 선생님 설정 — 누적오답 학년 + 이전 학년 이어 풀기 (2026-12-06 #33660 1번 확정) */
+  function reviewSettingsCard() {
+    var set = S.settings(), st = S.stats();
+    var chips = '<button class="fchip' + (!set.grade ? " on" : "") + '" data-act="sgrade" data-v="">공통</button>' +
+      C.gradeOptions().filter(function (g) { return g.v; }).map(function (g) {
+        return '<button class="fchip' + (set.grade === g.v ? " on" : "") + '" data-act="sgrade" data-v="' + g.v + '">' + g.label + "</button>";
+      }).join("");
+    return '<div class="card pad" style="margin-top:12px">' +
+      '<div class="row" style="gap:8px;align-items:center"><b class="grow" style="font-size:14.5px">📚 누적오답 학년</b>' +
+      '<span class="chip g">이전 학년 보관 ' + st.archived + '개</span></div>' +
+      '<p class="tiny muted" style="margin:4px 0 8px;line-height:1.55">선생님 설정 — 시작 누적오답은 <b>지금 학년 + 학년 미지정(공통)</b>만 내요. 학년을 바꾸면 지난 학년 오답은 기록을 남긴 채 자동 보관됩니다.</p>' +
+      '<div class="row wrap" style="gap:5px">' + chips + '</div>' +
+      '<button class="fchip' + (set.carryGrade ? " on" : "") + '" data-act="carry" style="margin-top:8px">' +
+      '이전 학년 오답 이어 풀기 · ' + (set.carryGrade ? "켜짐" : "꺼짐") + '</button>' +
+      '</div>';
+  }
+
   /* ---------- 복습 ---------- */
   function viewReview() {
-    var due = S.dueList(), wrong = S.wrongList(), st = S.stats();
+    var due = S.dueList(), wrong = S.wrongList(), st = S.stats(), set = S.settings();
     var dueHTML = due.length ? due.map(function (d) {
       var e = C.entry(d.c);
       return '<button class="charcard" data-act="char" data-c="' + d.c + '"><span class="gg">D+' + (d.level + 1) + "</span>" +
@@ -946,7 +988,15 @@
       '<div class="stat"><b>' + st.due + "</b><span>오늘 복습</span></div>" +
       '<div class="stat"><b>' + st.wrong + "</b><span>틀린 글자</span></div>" +
       '<div class="stat"><b>' + st.streak + "</b><span>연속 일수</span></div></div>" +
-      '<div class="sec"><div><h3>오늘 다시 만날 글자</h3><p>맞히면 3일 → 7일 → 15일 → 30일로 벌어져요</p></div></div>' +
+      (st.todayWrong && !st.finalDone
+        ? '<button class="card pad row" data-act="goto" data-go="#/quiz/combo" style="width:100%;gap:10px;text-align:left">' +
+          '<span class="grow"><b>🎯 오늘 틀린 글자 ' + st.todayWrong + '개</b>' +
+          '<span class="tiny muted" style="display:block;margin-top:2px">퀴즈를 마칠 때 마무리 오답 테스트로 한 번 더 확인해요</span></span><span class="arw" style="font-size:16px">›</span></button>'
+        : "") +
+      reviewSettingsCard() +
+      '<div class="sec"><div><h3>' + (st.startDone ? '오늘 누적오답 완료' : '오늘 다시 만날 글자') + '</h3><p>' +
+      (set.grade ? '학년 ' + esc(C.gradeLabel(set.grade)) + ' · ' : '') + '맞히면 3일 → 7일 → 15일 → 30일로 벌어져요</p></div>' +
+      (st.due && !st.startDone ? '<button class="link" data-act="reviewstart">지금 복습 시작 ›</button>' : '') + '</div>' +
       '<div class="chars">' + dueHTML + "</div>" +
       (wrong.length ? '<div class="sec"><div><h3>틀린 글자</h3><p>많이 틀린 순서</p></div></div><div class="chars">' +
         wrong.slice(0, 12).map(function (w) {
@@ -958,9 +1008,178 @@
       "</div>";
   }
 
+  /* ---------- 🔁 오늘의 누적 오답 복습 · 🎯 마무리 오답 테스트 (2026-12-06) ----------
+     시작: 퀴즈(②③④)를 열 때 그날 처음이면 복습 예정 글자를 먼저. (하루 한 번)
+     마무리: 조합식·한자어·문맥 결과로 가기 전에 그날 틀린 글자를 한 번 더. (하루 한 번)
+     두 화면은 해시 라우트를 바꾸지 않고 그 자리에 그려서, 끝나면 render()로 원래 화면을 다시 그린다. */
+  var REVIEW_MAX_START = 20;
+  var REVIEW_MAX_FINAL = 10;
+
+  function startReviewScreen(kind, after) {
+    var src = kind === "final" ? S.todayWrongs() : S.dueList();
+    var list = src.slice(0, kind === "final" ? REVIEW_MAX_FINAL : REVIEW_MAX_START);
+    if (!list.length) {
+      toast(kind === "final" ? "오늘 틀린 글자가 없어요." : "오늘 복습할 누적 오답이 없어요.");
+      return false;
+    }
+    ui.review = {
+      kind: kind, chars: list, i: 0, total: list.length, right: 0, wrong: [],
+      phase: "intro", q: null, answered: false, pick: null, after: after || null
+    };
+    renderReviewScreen();
+    return true;
+  }
+
+  /* 퀴즈를 열 때 수업 첫머리 누적오답이 남아 있으면 먼저 */
+  function gateStart() {
+    if (ui.review) return false;
+    if (S.startDone()) return false;
+    if (!S.dueList().length) return false;
+    return startReviewScreen("start", null);
+  }
+
+  /* 학습을 마칠 때 오늘 틀린 글자를 한 번 더 */
+  function gateFinal(after) {
+    if (ui.review) return false;
+    if (S.finalDone()) return false;
+    if (!S.todayWrongs().length) return false;
+    return startReviewScreen("final", after);
+  }
+
+  function reviewTitleOf(r) {
+    return r.kind === "final" ? "마무리 오답 테스트" : "오늘의 누적 오답 복습";
+  }
+
+  function renderReviewScreen() {
+    var r = ui.review;
+    if (!r) return;
+    if (r.phase === "intro") return renderReviewIntro();
+    if (r.phase === "quiz") return renderReviewQuiz();
+    return renderReviewResult();
+  }
+
+  function renderReviewIntro() {
+    var r = ui.review, set = S.settings();
+    var isStart = r.kind === "start";
+    var rows = r.chars.slice(0, 10).map(function (x) {
+      var g = C.glossOf(x.c);
+      var tag = isStart ? ("D+" + ((x.level || 0) + 1)) : ("오늘 " + (x.n || 1) + "회 틀림");
+      return '<div class="rrow"><span class="rc">' + x.c + '</span>' +
+        '<span class="rh2">' + esc(g[0] + " " + g[1]) + '</span><i>' + esc(tag) + '</i></div>';
+    }).join("");
+    var more = r.chars.length > 10 ? '<div class="tiny muted" style="margin-top:6px">외 ' + (r.chars.length - 10) + '개</div>' : "";
+    var sub = isStart
+      ? "오늘 학습을 시작하기 전에, 복습 예정일이 된 누적 오답 <b>" + r.total + "개</b>를 먼저 확인해요."
+      : "오늘 학습에서 틀린 글자 <b>" + r.total + "개</b>를 마지막으로 한 번 더 확인합니다.";
+    var chips = '<span class="chip acc">' + r.total + '글자</span>' +
+      (isStart ? '<span class="chip g">학년 ' + esc(C.gradeLabel(set.grade)) + '</span>' : '') +
+      (isStart && set.grade && set.carryGrade ? '<span class="chip mean">이전 학년 이어 풀기</span>' : '');
+    app.innerHTML = topbar(isStart ? "🔁 누적 오답 복습" : "🎯 마무리 오답 테스트", { back: false }) +
+      '<div class="shell quizbox">' +
+      '<div class="card pad" style="margin-bottom:12px">' +
+      '<div class="row wrap" style="gap:5px;justify-content:center">' + chips + '</div>' +
+      '<h2 style="margin:10px 0 4px;font-size:19px">' + esc(reviewTitleOf(r)) + '</h2>' +
+      '<p class="small muted" style="margin:0 0 10px;line-height:1.55">' + sub + '</p>' +
+      '<div class="rlist">' + rows + more + '</div>' +
+      '<p class="tiny muted" style="margin-top:10px;line-height:1.55">' +
+      (isStart ? "맞히면 다음 복습일이 3일 → 7일 → 15일 → 30일로 벌어지고, 틀리면 1일 단계에서 다시 시작해요."
+        : "여기서 틀린 글자는 오답 노트에서 1일 단계로 돌아가 내일부터 다시 만나요.") + '</p>' +
+      '</div>' +
+      '<div class="row" style="flex-direction:column;gap:8px">' +
+      '<button class="btn primary lg grow" data-act="reviewbegin" style="width:100%">' + (isStart ? "누적 오답 복습 시작" : "마무리 테스트 시작") + ' ›</button>' +
+      '<button class="btn" data-act="reviewskip" style="width:100%">' + (isStart ? "오늘은 건너뛰기" : "건너뛰기") + '</button>' +
+      '</div></div>';
+    window.scrollTo(0, 0);
+  }
+
+  function reviewQuestionNow() {
+    var r = ui.review;
+    r.q = C.reviewQuestion(r.chars.map(function (x) { return x.c; }), (Date.now() % 100000) + r.i * 97, { cap: S.settings().cap });
+    r.answered = false;
+    r.pick = null;
+  }
+
+  function renderReviewQuiz() {
+    var r = ui.review;
+    if (!r.q) reviewQuestionNow();
+    var q = r.q;
+    var opts = q.options.map(function (o, i) {
+      var cls = "opt";
+      if (r.answered) {
+        if (i === q.answer) cls += " right";
+        else if (i === r.pick) cls += " wrong";
+      }
+      return '<button class="' + cls + '" data-act="reviewopt" data-i="' + i + '"' + (r.answered ? " disabled" : "") + ">" +
+        esc(o.hun + " " + o.eum) + (r.answered ? "<small>" + o.c + "</small>" : "") + "</button>";
+    }).join("");
+    var fb = "";
+    if (r.answered) {
+      var ok = r.pick === q.answer;
+      fb = '<div class="fb qfb ' + (ok ? "ok" : "no") + '"><b>' + (ok ? "✅ 정답! " : "정답은 ") + q.char + " (" + esc(q.hunEum) + ")" + '</b>' +
+        (q.formula ? esc(q.formula) + " = " + q.char + " · " : "") + esc(q.story || "") +
+        (q.tip ? '<div style="margin-top:4px;font-weight:800">💡 ' + esc(q.tip) + "</div>" : "") +
+        quizAutoHtml() + "</div>";
+    }
+    app.innerHTML = topbar(r.kind === "final" ? "🎯 마무리 오답 테스트" : "🔁 누적 오답 복습", { back: true }) +
+      '<div class="shell quizbox">' +
+      '<div class="qhead"><span class="pill">' + (r.kind === "final" ? "🎯 마무리" : "🔁 누적") + '</span>' +
+      '<div class="prog"><i style="width:' + Math.round((r.i / r.total) * 100) + '%"></i></div>' +
+      '<span class="cnt">' + (r.i + 1) + " / " + r.total + "</span></div>" +
+      '<div class="chhead" style="justify-content:center;margin-bottom:2px"><div class="big" style="width:84px;height:84px;font-size:52px">' + q.char + "</div></div>" +
+      '<p class="qtext">이 글자의 훈음은?</p>' +
+      fb +
+      '<div class="opts">' + opts + "</div>" +
+      '<div class="qfoot">' + (r.answered ? '<button class="btn primary lg grow" data-act="reviewnext">' +
+        (r.i + 1 >= r.total ? "결과 보기" : "다음 글자 ›") + "</button>" : "") + "</div>" +
+      '<p class="tiny muted center" style="margin-top:10px">' + (r.kind === "final" ? "오늘 틀린 글자를 다시 확인해요." : "복습 예정 글자를 다시 확인해요.") + "</p>" +
+      '</div>';
+    window.scrollTo(0, 0);
+  }
+
+  function renderReviewResult() {
+    var r = ui.review;
+    var pct = r.total ? Math.round((r.right / r.total) * 100) : 0;
+    var wrong = r.wrong.length ? r.wrong.join(" · ") : "없음";
+    app.innerHTML = topbar(r.kind === "final" ? "🎯 마무리 결과" : "🔁 복습 결과", { back: false }) +
+      '<div class="shell quizbox"><div class="arena gresult">' +
+      '<div class="big">' + r.right + " / " + r.total + "</div>" +
+      "<p>" + (pct === 100 ? "전부 맞혔어요!" : "틀린 글자는 내일부터 다시 만나요.") + "</p>" +
+      '<p class="tiny muted">다시 볼 글자: ' + esc(wrong) + "</p>" +
+      '<div class="row"><button class="btn primary" data-act="reviewdone">확인</button></div></div></div>';
+    window.scrollTo(0, 0);
+  }
+
+  function advanceReviewQuestion() {
+    var r = ui.review;
+    if (!r) return;
+    clearQuizAuto();
+    r.i++;
+    if (r.i >= r.total) { r.phase = "done"; renderReviewResult(); return; }
+    reviewQuestionNow();
+    renderReviewQuiz();
+  }
+
+  function finishReviewScreen() {
+    var r = ui.review;
+    if (!r) return;
+    var kind = r.kind, after = r.after;
+    ui.review = null;
+    if (kind === "start") {
+      S.markStartDone();
+      toast("누적 오답 복습 완료 · 학습으로 들어갑니다", "ok");
+      render();
+      return;
+    }
+    S.markFinalDone();
+    if (after) { after(); return; }
+    render();
+  }
+
   /* ---------- 라우터 ---------- */
   function route() {
     clearQuizAuto();
+    /* 누적오답 화면은 해시 없이 그 자리에 그리는 화면 — 다른 곳으로 이동하면 깨끗이 닫는다 */
+    ui.review = null;
     if (ui.stopGame) { try { ui.stopGame(); } catch (e) { } ui.stopGame = null; }
     var h = (location.hash || "#/").replace(/^#\/?/, "");
     var p = h.split("/").filter(Boolean);
@@ -1016,6 +1235,67 @@
         toast("급수 상한: " + capLabel());
         break;
       }
+      /* 🔁 누적오답 — 시작 복습 · 마무리 테스트 · 학년 설정 (2026-12-06) */
+      case "reviewstart": startReviewScreen("start", null); break;
+      case "reviewbegin":
+        if (ui.review && ui.review.phase === "intro") {
+          ui.review.phase = "quiz";
+          reviewQuestionNow();
+          renderReviewScreen();
+        }
+        break;
+      case "reviewskip": {
+        var rv = ui.review;
+        if (!rv) break;
+        var rk = rv.kind, rafter = rv.after;
+        ui.review = null;
+        if (rk === "start") {
+          S.markStartDone();
+          toast("오늘 누적 오답은 건너뛰었어요. 내일 다시 안내할게요.");
+          render();
+        } else {
+          S.markFinalDone();
+          if (rafter) rafter(); else render();
+        }
+        break;
+      }
+      case "reviewopt": {
+        var rr = ui.review;
+        if (!rr || rr.phase !== "quiz" || !rr.q || rr.answered) break;
+        var ri = Number(el.getAttribute("data-i"));
+        rr.answered = true;
+        rr.pick = ri;
+        var rok = ri === rr.q.answer;
+        var rch = rr.q.char;
+        if (rok) {
+          rr.right++;
+          if (rr.kind === "start") S.record(rch, true);   /* 맞히면 망각곁선 다음 단계 */
+        } else {
+          rr.wrong.push(rch);
+          S.record(rch, false);                           /* 마무리에서도 틀리면 1일 단계로 */
+        }
+        renderReviewQuiz();
+        var ridx = rr.i;
+        armQuizAuto(rok ? QUIZ_AUTO_OK_MS : QUIZ_AUTO_EXPLAIN_MS,
+          rr.i + 1 >= rr.total ? "결과로" : "다음 글자로",
+          function () {
+            if (ui.review !== rr || rr.i !== ridx || !rr.answered) return;
+            advanceReviewQuestion();
+          });
+        break;
+      }
+      case "reviewnext": advanceReviewQuestion(); break;
+      case "reviewdone": finishReviewScreen(); break;
+      case "sgrade":
+        S.settings({ grade: el.getAttribute("data-v") || "" });
+        render({ keepScroll: true });
+        toast("누적오답 학년: " + C.gradeLabel(S.settings().grade));
+        break;
+      case "carry":
+        S.settings({ carryGrade: !S.settings().carryGrade });
+        render({ keepScroll: true });
+        toast("이전 학년 오답 이어 풀기: " + (S.settings().carryGrade ? "켜짐" : "꺼짐"));
+        break;
       case "gradepick":
         window.scrollTo({ top: 0, behavior: "smooth" }); break;
       case "kind": S.settings({ kind: el.getAttribute("data-v") }); render({ keepScroll: true }); break;
@@ -1071,10 +1351,10 @@
         /* 정답은 짧게, 오답 해설은 길게 보여 준 뒤 다음 문제로 (2026-12-06) */
         armQuizAuto(ok ? QUIZ_AUTO_OK_MS : QUIZ_AUTO_EXPLAIN_MS,
           q.i + 1 >= q.total ? "결과로" : "다음 문제로",
-          function () { q.i++; nextComboQ(); render({ keepScroll: true }); });
+          function () { q.i++; nextComboQ(); nextView(); });
         break;
       }
-      case "combonext": clearQuizAuto(); q.i++; nextComboQ(); render({ keepScroll: true }); break;
+      case "combonext": clearQuizAuto(); q.i++; nextComboQ(); nextView(); break;
       case "comboagain": startCombo(); render(); break;
       case "wordpick": {
         var cur = ui.quiz && ui.quiz.cur;
@@ -1096,7 +1376,7 @@
           if (cur2.answered) ui.quiz.right++;
           render({ keepScroll: true });
           if (cur2.answered) armQuizAuto(6000, q.i + 1 >= q.total ? "결과로" : "다음 단원으로",
-            function () { q.i++; nextWordsQ(); render({ keepScroll: true }); });
+            function () { q.i++; nextWordsQ(); nextView(); });
         } else {
           cur2.mistakes++;
           cur2.lastWrong = cur2.sel;
@@ -1107,7 +1387,7 @@
         }
         break;
       }
-      case "wordsnext": clearQuizAuto(); q.i++; nextWordsQ(); render({ keepScroll: true }); break;
+      case "wordsnext": clearQuizAuto(); q.i++; nextWordsQ(); nextView(); break;
       case "wordsagain": startWords(); render(); break;
       case "ctxopt": {
         if (!q || q.answered) break;
@@ -1119,14 +1399,14 @@
         /* 정답은 짧게, 오답 해설은 길게 보여 준 뒤 다음 문제로 (2026-12-06) */
         armQuizAuto(cok ? QUIZ_AUTO_OK_MS : QUIZ_AUTO_EXPLAIN_MS,
           q.i + 1 >= q.total ? "결과로" : "다음 문제로",
-          function () { q.i++; nextCtxQ(); render({ keepScroll: true }); });
+          function () { q.i++; nextCtxQ(); nextView(); });
         break;
       }
       case "showpart":
       case "showparts":
         if (q) { q.showParts = !q.showParts; render({ keepScroll: true }); }
         break;
-      case "ctxnext": clearQuizAuto(); q.i++; nextCtxQ(); render({ keepScroll: true }); break;
+      case "ctxnext": clearQuizAuto(); q.i++; nextCtxQ(); nextView(); break;
       case "ctxagain": startCtx(); render(); break;
       case "reset":
         if (window.confirm("학습 기록을 모두 지울까요? 되돌릴 수 없어요.")) { S.reset(); toast("기록을 지웠어요"); render(); }

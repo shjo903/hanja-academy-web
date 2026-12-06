@@ -804,6 +804,61 @@
       multi: (DATA.multi || []).length, head: (DATA.soundheads || []).length, pack: (DATA.packs || []).length };
   }
 
+  /* ---------- 학년 · 누적오답 (2026-12-06 #33660 1번 확정) ----------
+     오답에는 틀린 당시의 학년을 찍고, 시작 누적오답은 '지금 학년 + 학년 미지정(공통)'만 낸다.
+     이전 학년 오답은 기록을 남긴 채 보관하고, 선생님 설정에서 이어 풀기를 켜면 함께 낸다. */
+  var GRADES = [
+    { v: "", label: "공통", sub: "학년 미지정" },
+    { v: "초1", label: "초1" }, { v: "초2", label: "초2" }, { v: "초3", label: "초3" },
+    { v: "초4", label: "초4" }, { v: "초5", label: "초5" }, { v: "초6", label: "초6" },
+    { v: "중1", label: "중1" }, { v: "중2", label: "중2" }, { v: "중3", label: "중3" },
+    { v: "고1", label: "고1" }, { v: "고2", label: "고2" }, { v: "고3", label: "고3" }
+  ];
+  function gradeOptions() { return GRADES.slice(); }
+  function normGrade(v) {
+    var s = String(v === undefined || v === null ? "" : v).trim();
+    if (!s) return "";
+    for (var i = 0; i < GRADES.length; i++) if (GRADES[i].v === s) return s;
+    return "";
+  }
+  function gradeLabel(v) {
+    var s = normGrade(v);
+    if (!s) return "공통";
+    for (var i = 0; i < GRADES.length; i++) if (GRADES[i].v === s) return GRADES[i].label;
+    return s;
+  }
+
+  /* ---------- 누적오답 복습 문제 (글자 → 훈음 4지선다) ----------
+     시작 누적오답·마무리 오답 테스트는 교과서 단원이 아니라 '틀린 글자' 자체를 다시 냅니다.
+     조합식(combo)과 같은 모양(options·answer·hunEum)으로 돌려줘 화면이 같은 방식으로 그립니다. */
+  function reviewQuestion(chars, seed, opts) {
+    opts = opts || {};
+    var rand = rng(seed == null ? 31 : seed);
+    var pool = (chars || []).map(function (x) { return typeof x === "string" ? x : (x && x.c); })
+      .filter(function (c) { return !!BY_CHAR[c]; });
+    if (!pool.length) return null;
+    var answer = pool[Math.floor(rand() * pool.length)];
+    var e = BY_CHAR[answer];
+    var others = shuffle(ALL.filter(function (o) { return o.c !== answer && passesGrade(o, opts.cap); }), rand);
+    var options = [{ c: e.c, hun: e.hun, eum: e.eum }];
+    var used = {}, uniq = 0;
+    used[e.hun + e.eum] = 1;
+    for (var i = 0; i < others.length && options.length < 4; i++) {
+      var o = others[i], k = o.hun + o.eum;
+      if (used[k]) continue;
+      used[k] = 1;
+      options.push({ c: o.c, hun: o.hun, eum: o.eum });
+    }
+    options = shuffle(options, rand);
+    var idx = 0;
+    options.forEach(function (o, i) { if (o.c === answer) idx = i; });
+    return {
+      type: "review", char: answer, hunEum: e.hun + " " + e.eum,
+      formula: formulaOf(e), story: e.story, tip: e.tip,
+      options: options, answer: idx
+    };
+  }
+
   /* ---------- 요약 ---------- */
   function summary() {
     return {
@@ -840,6 +895,7 @@
     lookalike: lookalike, lookalikeGroup: lookalikeGroup, traps: traps, trap: trap,
     multiSenses: multiSenses, multiSense: multiSense, soundheads: soundheads, soundhead: soundhead,
     soundheadCount: soundheadCount, packs: packs, pack: pack, noteOf: noteOf, dictCounts: dictCounts,
+    gradeOptions: gradeOptions, normGrade: normGrade, gradeLabel: gradeLabel, reviewQuestion: reviewQuestion,
     shuffle: shuffle, rng: rng, summary: summary
   };
 })(typeof window !== "undefined" ? window : this);
