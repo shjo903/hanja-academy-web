@@ -4,7 +4,7 @@
 > **필순·획순 따라 쓰기는 다루지 않는다.** (SPEC.md 1장 · 사용자 확정 2026-12-04)
 
 - 만든 날: 2026-12-05 · 버전 1.0.0
-- 상태: **로컬 완성·검증 완료. 배포 전 단계** (GitHub 빈 저장소·Vercel 프로젝트 아직 없음)
+- 상태: **배포 중** — <https://hanja-academy-web.vercel.app> (GitHub `main` 푸시 → Vercel 자동 배포)
 - 실행: 이 폴더에서 `python3 -m http.server 8000` → <http://localhost:8000>
   (파일을 직접 `file://`로 열어도 동작하지만, 기록 저장은 HTTP로 열 때 가장 확실하다.)
 
@@ -262,9 +262,10 @@ python3 tests/run_all.py --no-ui  # 브라우저 없이 95개
 - 화면 검사는 `screens/test_*.png`도 남긴다.
 - 검사 도구가 현재 문제 상태를 읽도록 `window.__hanjaUI`, 게임 루트의 `__st`/`__tiles`/`__cards`를 노출한다. 앱 동작에는 쓰지 않는다.
 
-## 배포 준비 상태 (아직 배포 안 함)
+## 배포
 
-- 정적 파일만으로 동작한다(서버·DB 없음). `vercel`에 그대로 올리면 되고, `suhak-hanja.vercel.app` 같은 주소를 붙이면 된다.
+- 정적 파일만으로 동작한다(서버·DB 없음). GitHub `shjo903/hanja-academy-web` `main` 에 푸시하면 Vercel 프로젝트 `hanja-academy-web` 이 자동 배포한다.
+- 주소: <https://hanja-academy-web.vercel.app> · 무료 플랜이라 하루 배포 수 한도(`api-deployments-free-per-day`)에 걸리면 푸시만 되고 실사이트는 다음 날 반영된다.
 - 로그인·학생 계정·교사 화면은 이번 범위에 없다. 기록은 기기(localStorage)에만 남는다.
 - PWA 기본값(`manifest.webmanifest`, 테마색 `#8C5A1E`)은 넣어 두었다. 서비스워커는 아직 없다.
 
