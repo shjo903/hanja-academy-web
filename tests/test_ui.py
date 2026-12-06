@@ -1024,6 +1024,14 @@ class UiTest(unittest.TestCase):
         st = pg.evaluate("document.getElementById('gameRoot').__st2")
         self.assertEqual(len(st["left"]), 6, "왼쪽 한자어 6장")
         self.assertEqual(len(st["right"]), 6, "오른쪽 뜻 6장")
+        # 2026-12-06 사용자 지시 — 좌 = 한자 제시(문제) · 우 = 훈음/뜻(답)이 판마다 고정인지
+        left_txt = pg.eval_on_selector_all('#gameRoot [data-mm="a"]', "els=>els.map(e=>e.innerText)")
+        right_txt = pg.eval_on_selector_all('#gameRoot [data-mm="b"]', "els=>els.map(e=>e.innerText)")
+        for i, l in enumerate(st["left"]):
+            self.assertIn(l["hanja"], left_txt[i], "왼쪽 카드 = 한자어")
+            self.assertIn(l["read"], left_txt[i], "왼쪽 카드 = 읽기")
+        for i, r in enumerate(st["right"]):
+            self.assertEqual(r["mean"], right_txt[i].strip(), "오른쪽 카드 = 뜻")
         # 판 시간 = 글자 수로 계산 (9 + 0.15 × 글자수, 12~24초)
         want = max(12, min(24, round(9 + 0.15 * st["chars"] + 1e-9, 1)))
         self.assertAlmostEqual(st["boardMs"] / 1000.0, want, places=1, msg="글자 수 맞춤 시간")
