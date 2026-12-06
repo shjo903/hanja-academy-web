@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#8C5A1E">
+<title>한자끝판왕 · 보고 읽고 깨치는 한자</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="한자끝판왕">
+<link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<link rel="stylesheet" href="assets/app.css?v=20261206k">
+</head>
+<body>
+<div id="app">
+  <div class="shell" style="padding-top:40px">
+    <div class="card pad center">
+      <p class="muted small">한자끝판왕을 불러오는 중…</p>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- 데이터 → 로직 → 화면 순서. 각 파일은 전역 한 개만 남긴다(빌드 도구 없음). -->
+<script src="data/basics.js?v=20261206h"></script>
+<script src="data/derived.js?v=20261206h"></script>
+<script src="data/words.js?v=20261205e"></script>
+<script src="data/collections.js?v=20261206a"></script>
+<script src="data/soundheads.js?v=20261206a"></script>
+<script src="data/packs.js?v=20261206a"></script>
+<script src="data/extras.js?v=20261206h"></script>
+<script src="data/word_en.js?v=20261205f"></script>
+<script src="data/senses.js?v=20261206h"></script>
+<script src="js/core.js?v=20261205e"></script>
+<script src="js/pictograms.js?v=20261205e"></script>
+<script src="data/doodles.js?v=20261205e"></script>
+<script src="js/store.js?v=20261205e"></script>
+<script src="js/games.js?v=20261205e"></script>
+<script src="js/ui.js?v=20261206i"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "한자끝판왕 · 보고 읽고 깨치는 한자",
+  "short_name": "한자끝판왕",
+  "description": "훈·음과 자원으로 한자어의 뜻을 유추하는 힘을 기르는 학습 앱",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FDF8F0",
+  "theme_color": "#8C5A1E",
+  "lang": "ko",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

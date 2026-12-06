@@ -1,0 +1,1085 @@
+/* 한자끝판왕 · 화면(해시 라우터 + 렌더링)
+   화면: 홈 · 글자 상세(스토리+사방 확장 퍼즐) · ② 조합식 · ③ 파생 한자어 · ④ 동음이의어 · ⑤ 이야기·게임 · 복습 */
+(function () {
+  var C = window.HanjaCore, S = window.HanjaStore;
+  var app = document.getElementById("app");
+  var toastEl = document.getElementById("toast");
+
+  var ui = { mapRole: "all", branch: null, quiz: null, stopGame: null, reveal: {}, showHun: false, wordOpen: {}, wordAll: false, packPick: "" };
+
+  /* ---------- 작은 도구 ---------- */
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c];
+    });
+  }
+  function toast(msg, kind) {
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.className = "toast on" + (kind ? " " + kind : "");
+    clearTimeout(toastEl._t);
+    toastEl._t = setTimeout(function () { toastEl.className = "toast"; }, 1700);
+  }
+  function capValue() { var s = S.settings(); return s.cap; }
+  function capLabel() {
+    var v = capValue();
+    if (v === "all" || v == null || v === "") return "전체 급수";
+    return v + "급까지";
+  }
+  function gradeChip() {
+    return '<span class="chipgrade" data-act="gradecycle" title="누르면 급수 상한이 바뀝니다">📚 ' + esc(capLabel()) + "</span>";
+  }
+  function topbar(title, opts) {
+    opts = opts || {};
+    return '<header class="top">' +
+      (opts.back ? '<button class="back" data-act="back" aria-label="뒤로">‹</button>' : '<span class="mark">漢</span>') +
+      '<div class="brand">' +
+      (opts.back ? '<span class="mark">漢</span>' : "") +
+      '<span class="unit">' + esc(title) + "</span></div>" +
+      '<span class="spacer"></span>' +
+      gradeChip() +
+      (opts.back ? '<button class="back" data-act="home" aria-label="홈">⌂</button>' : "") +
+      "</header>";
+  }
+  function partsHTML(word) {
+    return C.splitWord(word.hanja).map(function (p) {
+      return '<span class="part">' + esc(p.c) + " " + esc(p.hun) + " " + esc(p.eum) + "</span>";
+    }).join("");
+  }
+
+  /* ---------- 발음(TTS) — 중국어·일본어·영어 ----------
+     2026-12-05 사용자 지시 "🔊 조그만 아이콘 붙여 누르면 발음이 나오고 … 한번만 눌러보면 다 알잖아".
+     - 화면에는 라벨 글자를 쓰지 않는다. 버튼의 title·aria-label 에만 '중국어/일본어/영어 발음'을 적는다.
+     - 앞 버튼 = 중국어(zh-CN), 뒤 버튼 = 일본어(ja-JP). 한자어·낱자 글자 자체를 읽힌다(일본어 음독).
+     - 영어(en-US)는 그 자리에 붙은 영단어를 읽힌다.
+     - 검사(tests/test_ui.py)는 speechSynthesis 를 모킹해 lang·text 가 정확히 넘어가는지 본다. */
+  /* 세 언어 버튼이 함께 쓰는 스피커 아이콘 — 색은 CSS 의 currentColor 로 버튼 색을 따라간다. */
+  var SPK_ICON = '<svg class="spkic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+    '<path d="M3.6 9.6h3.3L11.6 5.5v13L6.9 14.4H3.6z" fill="currentColor"/>' +
+    '<path d="M14.6 8.7a4.7 4.7 0 0 1 0 6.6M17.3 6.1a8.4 8.4 0 0 1 0 11.8" fill="none" ' +
+    'stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>';
+  var SPEECH_LOG = [];
+  function voiceFor(syn, lang) {
+    try {
+      var vs = (syn.getVoices && syn.getVoices()) || [];
+      var want = String(lang).toLowerCase();
+      var head = want.split("-")[0];
+      var i, v;
+      for (i = 0; i < vs.length; i++) {
+        v = vs[i];
+        if (String(v.lang || "").toLowerCase().replace("_", "-") === want) return v;
+      }
+      for (i = 0; i < vs.length; i++) {
+        v = vs[i];
+        if (String(v.lang || "").toLowerCase().indexOf(head) === 0) return v;
+      }
+    } catch (e) { }
+    return null;
+  }
+  function speak(lang, text, btn) {
+    if (!text) return false;
+    var syn = window.speechSynthesis;
+    var Utt = window.SpeechSynthesisUtterance;
+    if (!syn || typeof Utt !== "function") { toast("이 브라우저에서는 소리를 낼 수 없어요"); return false; }
+    try { syn.cancel(); } catch (e) { }            // 앞 발음이 겹치지 않게 끊고 새로 읽는다
+    var u = new Utt(text);
+    u.lang = lang;
+    u.rate = lang === "en-US" ? 0.95 : 0.85;      // 한자는 조금 천천히 또박또박
+    var v = voiceFor(syn, lang);
+    if (v) u.voice = v;
+    SPEECH_LOG.push({ lang: lang, text: text });
+    window.__hanjaSpeak = SPEECH_LOG;              // 검사용(앱 동작에는 쓰지 않음)
+    var clear = function () {
+      if (!btn) return;
+      btn.classList.remove("on");
+      clearTimeout(btn._spk);
+    };
+    if (btn) {
+      btn.classList.add("on");
+      clearTimeout(btn._spk);
+      btn._spk = setTimeout(clear, 1700);          // onend 가 오지 않는 기기 대비
+    }
+    u.onend = clear;
+    u.onerror = clear;
+    syn.speak(u);
+    return true;
+  }
+  function spkBtn(lang, text, label) {
+    var cls = lang === "zh-CN" ? "zh" : (lang === "ja-JP" ? "ja" : "en");
+    /* 아이콘은 글자(🔊) 대신 같은 모양의 SVG 한 개 — 버튼마다 색만 중국어 빨강·일본어 노랑·영어 초록으로
+       바뀐다(2026-12-06 사용자 지시 "중빨 일노 영초", "영어 소리 아이콘도 … 색깔만 바꿔줘").
+       기기마다 이모지 글꼴이 달라 같은 버튼이 다른 그림으로 보이던 문제도 없앤다. 라벨 글자는 쓰지 않는다. */
+    return '<button class="spk ' + cls + '" type="button" data-act="speak" data-lang="' + lang + '" data-text="' + esc(text) + '"' +
+      ' title="' + label + ' 발음" aria-label="' + label + ' 발음으로 듣기">' + SPK_ICON + "</button>";
+  }
+  /* 한자 옆 — 중국어·일본어 버튼 두 개를 나란히 */
+  function spkPair(text) {
+    return '<span class="spkrow">' + spkBtn("zh-CN", text, "중국어") + spkBtn("ja-JP", text, "일본어") + "</span>";
+  }
+  /* 한글 옆·글자 머리 — 영단어 + 영어 발음 버튼 */
+  function enBlock(en) {
+    if (!en) return "";
+    return '<span class="wen"><b>' + esc(en) + "</b>" + spkBtn("en-US", en, "영어") + "</span>";
+  }
+  function wordEn(h) { return (window.hanjaWordEn && window.hanjaWordEn(h)) || ""; }
+  function charEn(c) { return (window.hanjaCharEn && window.hanjaCharEn(c)) || ""; }
+  function charSenses(c) { return (window.hanjaCharSenses && window.hanjaCharSenses(c)) || []; }
+  /* 여러 뜻 — 한 글자가 지닌 뜻(훈)을 그 뜻의 영단어와 짝지어 1~3개 보여 준다(각 영어 옆에 🔊 en-US).
+     대표 훈음은 머리에 그대로 두고, 상세 패널 맨 위에 내려 놓는다.
+     (2026-12-06 사용자 지시 "날일은 대표훈은 지금위치 그래로 두구 아래에 해 sun 날 day") */
+  function sensesHTML(c) {
+    var ss = charSenses(c);
+    if (!ss || ss.length < 2) return "";   // 뜻이 하나뿐인 글자는 머리의 훈음 하나로 충분하다
+    return '<div class="senses" role="list" aria-label="여러 뜻">' +
+      '<span class="slab">여러 뜻</span>' +
+      ss.map(function (s) {
+        return '<span class="sense" role="listitem"><b>' + esc(s[0]) + "</b>" + enBlock(s[1]) + "</span>";
+      }).join("") + "</div>";
+  }
+  /* 한자어 한 줄 — 처음엔 한자만 보이고, 누르면 음·뜻·낱자 훈음이 열린다.
+     (2026-12-05 사용자 피드백: "한자어도 먼저 스스로 읽어보고 클릭하면 음과 뜻이 나오게") */
+  function isWordOpen(h) { return !!(ui.wordAll || ui.wordOpen[h]); }
+  /* 한자어 한 줄 — 접혀 있을 땐 한자 + ?만. 펼치면 세 줄로 정돈한다.
+       ① `醉客 🔊🔊 취객` — 한자 옆에 🔊🔊(앞 중국어 zh-CN · 뒤 일본어 ja-JP), 그 오른쪽에 한글 읽기
+       ② `drunk 🔊` — 한글 바로 아래 줄에 영단어 + 영어 발음(en-US), 같은 줄 오른쪽에 뜻
+       ③ 맨 아래 줄에 낱자 훈음 칩
+     (2026-12-05 피드백 "영어가 한글 밑에 가면 별로인가" — 폰 390px 에서 한 줄에 밀어 넣지 않는다) */
+  function wordRow(w) {
+    var on = isWordOpen(w.hanja);
+    var en = on ? enBlock(wordEn(w.hanja)) : "";
+    return '<div class="wcard' + (on ? " on" : "") + '" data-act="wordopen" data-h="' + esc(w.hanja) + '" role="button" tabindex="0" aria-expanded="' + (on ? "true" : "false") + '">' +
+      '<div class="wline">' +
+      '<span class="wh">' + esc(w.hanja) + "</span>" +
+      (on ? spkPair(w.hanja) : "") +
+      (on ? '<span class="wr">' + esc(w.read) + "</span>" : "") +
+      (on ? "" : '<span class="wq" aria-hidden="true">?</span>') +
+      "</div>" +
+      (on ? '<div class="wsub">' + en + '<span class="wm">' + esc(w.mean) + "</span></div>" : "") +
+      (on ? '<div class="wparts">' + partsHTML(w) + "</div>" : "") +
+      "</div>";
+  }
+  function wordListHTML(ws) {
+    return '<div class="wlist">' + ws.map(wordRow).join("") + "</div>";
+  }
+  function wordToggleHTML() {
+    return '<button class="link small wtoggle" data-act="wordall">' + (ui.wordAll ? "모두 가리기" : "모두 보기") + "</button>";
+  }
+  function render(opts) {
+    var y = window.scrollY;
+    route();
+    if (opts && opts.keepScroll) window.scrollTo(0, y);
+  }
+
+  /* ---------- 홈 ---------- */
+  function viewHome() {
+    var set = S.settings(), stats = S.stats();
+    var list = C.list({ cap: set.cap, theme: set.theme, kind: set.kind === "like" ? "basic" : set.kind });
+    var next = null;
+    for (var i = 0; i < list.length; i++) { if (!S.isLearned(list[i].c)) { next = list[i]; break; } }
+    if (!next) next = list[0];
+    var sum = C.summary();
+    var story = C.stories()[new Date().getDate() % C.stories().length];
+
+    var gradeChips = '<button class="fchip' + (set.cap === "all" ? " on" : "") + '" data-act="grade" data-v="all">전체</button>' +
+      C.data.grades.map(function (g) {
+        return '<button class="fchip' + (String(set.cap) === String(g.g) ? " on" : "") + '" data-act="grade" data-v="' + g.g + '">' + g.label + "</button>";
+      }).join("");
+
+    var kindTabs = [["basic", "기본자"], ["derived", "파생 한자"], ["sound", "소리글자"], ["like", "비슷한 글자"]].map(function (k) {
+      return '<button class="tab' + (set.kind === k[0] ? " on" : "") + '" data-act="kind" data-v="' + k[0] + '">' + k[1] + "</button>";
+    }).join("");
+
+    var themeChips = '<button class="tg' + (set.theme === "all" ? " on" : "") + '" data-act="theme" data-v="all">전체 주제</button>' +
+      C.data.themes.map(function (t) {
+        return '<button class="tg' + (set.theme === t.id ? " on" : "") + '" data-act="theme" data-v="' + t.id + '">' + t.icon + " " + t.label + "</button>";
+      }).join("");
+
+    var cards = list.map(function (e) {
+      var learned = S.isLearned(e.c);
+      return '<button class="charcard k-' + e.kind + '" data-act="char" data-c="' + e.c + '">' +
+        '<span class="gg">' + e.g + "급</span>" +
+        (learned ? '<span class="learned">✓</span>' : "") +
+        '<div class="ch">' + e.c + "</div>" +
+        '<div class="he">' + esc(e.hun + " " + e.eum) + "</div>" +
+        (C.isSoundCenter(e.c) ? '<span class="role" title="소리글자"></span>' : "") +
+        "</button>";
+    }).join("") || '<div class="empty">이 조건에 맞는 글자가 없어요. 급수나 주제를 넓혀 보세요.</div>';
+
+    /* 소리글자 탭 — 소리를 빌려 주는 대표 낱자(성부) 트랙 */
+    var afterGrid = "";
+    if (set.kind === "sound") {
+      var leaders = C.soundCenters(set.cap);
+      var main = leaders.filter(function (l) { return l.count >= 2; });
+      var rest = leaders.filter(function (l) { return l.count < 2; });
+      function leaderCard(l) {
+        var le = l.entry;
+        return '<button class="charcard k-derived" data-act="sound" data-c="' + le.c + '">' +
+          '<span class="gg">' + l.count + "글자</span>" +
+          '<div class="ch">' + le.c + "</div>" +
+          '<div class="he">' + esc(le.hun + " " + le.eum) + "</div>" +
+          '<span class="role" title="소리글자"></span></button>';
+      }
+      cards = main.map(leaderCard).join("") || '<div class="empty">소리글자가 없어요.</div>';
+      afterGrid = '<p class="tiny muted" style="margin:10px 2px 0">한 글자만 소리를 빌려 준 낱자는 각 글자 카드의 ‘소리로 N’ 필터에서 볼 수 있어요.</p>';
+    }
+
+    /* 비슷한 글자 탭 — 글자 카드 대신 사전 네 갈래(비슷한 글자·헷갈리는 말·소리글자·주제 묶음)를 보여 준다 */
+    if (set.kind === "like") {
+      var dc = C.dictCounts();
+      cards = [
+        { k: "like", t: "비슷한 글자", s: "닮아서 헷갈리는 글자를 나란히", n: dc.like + "묶음" },
+        { k: "trap", t: "헷갈리는 말", s: "잘못 쓰기 쉬운 한자어", n: dc.trap + dc.multi + "개" },
+        { k: "head", t: "소리글자 모음", s: "소리를 빌려 주는 낱자", n: dc.head + "낱자" },
+        { k: "pack", t: "주제 묶음", s: "81칸 부수·주제 판", n: dc.pack + "장" }
+      ].map(function (d) {
+        return '<button class="dictcard" data-act="goto" data-go="#/dict/' + d.k + '">' +
+          '<b>' + esc(d.t) + '</b><i>' + esc(d.s) + '</i><span class="dn">' + esc(d.n) + "</span></button>";
+      }).join("");
+      afterGrid = '<p class="tiny muted" style="margin:10px 2px 0">원장님이 직접 모은 비슷한 글자·헷갈리는 말·소리글자·81칸 자료를 그대로 옮겼어요. 글자를 누르면 카드로 이어집니다.</p>';
+    }
+
+    /* 다른 종류로 건너뛰기 — 지금 고른 조건에서 몇 자가 더 있는지 보여 준다 */
+    if (set.kind === "basic" || set.kind === "derived") {
+      var other = set.kind === "basic" ? "derived" : "basic";
+      var otherN = C.list({ cap: set.cap, theme: set.theme, kind: other }).length;
+      afterGrid += '<div class="card pad row" style="margin-top:10px;gap:8px"><span class="small grow" style="word-break:keep-all">이 조건의 ' +
+        (other === "derived" ? "파생 한자" : "기본자") + " <b>" + otherN + "자</b>도 있어요.</span>" +
+        '<button class="btn sm soft" data-act="kind" data-v="' + other + '">' + (other === "derived" ? "파생 한자" : "기본자") + " 보기 ›</button></div>";
+    }
+
+    var steps = [
+      { no: "①", nm: "탄생 스토리", ds: "사방 확장 퍼즐", go: next ? "#/char/" + next.c : "#/" },
+      { no: "②", nm: "부수 조합식", ds: "人 + 木 = ?", go: "#/quiz/combo" },
+      { no: "③", nm: "한자어 확장", ds: "같은 훈끼리", go: "#/quiz/words" },
+      { no: "④", nm: "문맥 빈칸", ds: "사과(謝過)?", go: "#/quiz/context" },
+      { no: "⑤", nm: "썰과 게임", ds: "이야기 카드 + 2종", go: "#/games" }
+    ].map(function (s) {
+      return '<button class="step" data-act="goto" data-go="' + s.go + '">' +
+        '<span class="no">' + s.no + "</span>" +
+        '<span class="nm">' + s.nm + "</span>" +
+        '<span class="ds">' + s.ds + "</span>" +
+        '<span class="arw">›</span></button>';
+    }).join("");
+
+    app.innerHTML =
+      topbar("한자끝판왕") +
+      '<div class="shell home">' +
+      '<div class="hero">' +
+      '<img class="koka" src="assets/mascot-coka.png" alt="학원 마스코트 고양이 코카">' +
+      '<div class="htxt"><div class="pick">오늘의 한자</div>' +
+      "<h2>" + esc(next ? next.c + " · " + next.hun + " " + next.eum : "한자 여행을 시작해요") + "</h2>" +
+      "<p>" + esc(next ? (next.kind === "basic" ? "이 글자가 어디서 왔는지부터 볼까요?" : "부품의 뜻과 소리로 풀어 봐요.") : "") + "</p></div>" +
+      '<button class="go" data-act="goto" data-go="' + (next ? "#/char/" + next.c : "#/") + '">이어서 ›</button>' +
+      '<span class="bigchar">' + (next ? next.c : "漢") + "</span>" +
+      "</div>" +
+
+      '<div class="statrow">' +
+      '<div class="stat"><b>' + stats.learned + "</b><span>익힌 글자</span></div>" +
+      '<div class="stat"><b>' + stats.today + "</b><span>오늘 푼 문제</span></div>" +
+      '<div class="stat"><b>' + stats.streak + "</b><span>연속 일수</span></div>" +
+      '<div class="stat"><b>' + stats.due + "</b><span>복습 대기</span></div>" +
+      "</div>" +
+
+      '<div class="sec"><div><h3>5단계 학습 루프</h3><p>스토리 → 조합식 → 한자어 → 문맥 → 게임</p></div></div>' +
+      '<div class="loop">' + steps + "</div>" +
+
+      '<div class="sec"><div><h3>글자 찾기</h3><p>' + (set.kind === "like" ? "닮은 글자·헷갈리는 말을 나란히 놓고 비교해요" : "급수 상한을 고르면 그 안의 글자만 보여요 · 쉬운 글자부터") + '</p></div></div>' +
+      (set.kind === "like" ? "" : '<div class="filterbar">' + gradeChips + "</div>") +
+      '<div class="tabs">' + kindTabs + "</div>" +
+      (set.kind === "like" ? "" : '<div class="themegrid">' + themeChips + "</div>") +
+      '<div class="' + (set.kind === "like" ? "dictgrid" : "chars") + '" id="charGrid">' + cards + "</div>" + afterGrid +
+
+      '<div class="sec"><div><h3>신기한 한자 이야기</h3><p>잠깐 쉬어 가는 깨알 썰</p></div>' +
+      '<button class="link" data-act="goto" data-go="#/stories">모두 보기 ›</button></div>' +
+      (story ? '<button class="storycard" data-act="goto" data-go="#/stories">' +
+        '<span class="tag">' + esc(story.tag) + " 이야기</span>" +
+        "<h4>" + esc(story.title) + "</h4><p>" + esc(story.body.slice(0, 78)) + "…</p></button>" : "") +
+
+      '<div class="sec"><div><h3>미니 게임</h3><p>합체 · 짝짓기로 손끝 기억까지</p></div></div>' +
+      '<div class="games">' +
+      '<button class="gamecard" data-act="goto" data-go="#/game/combo"><div class="ic">🧩</div><h4>부수 합체</h4><p>60초 안에 몇 글자?</p></button>' +
+      '<button class="gamecard" data-act="goto" data-go="#/game/match"><div class="ic">🀄</div><h4>한자어 한짝</h4><p>뜻과 짝을 빨리</p></button>' +
+      "</div>" +
+
+      '<div class="sec"><div><h3>복습</h3><p>틀린 글자는 1·3·7·15·30일 뒤 다시</p></div>' +
+      '<button class="link" data-act="goto" data-go="#/review">복습 노트 ›</button></div>' +
+      '<div class="card pad small muted">오늘 다시 만날 글자 <b>' + stats.due + "개</b> · 틀린 글자 <b>" + stats.wrong + "</b>개</div>" +
+
+      '<div class="foot"><span>기본자 ' + sum.basics + " · 파생 " + sum.derived + " · 한자어 " + sum.words + " · 소리지도 " + sum.maps + " · 급수는 시범용 추정값</span>" +
+      '<button class="link" data-act="reset">기록 지우기</button></div>' +
+      "</div>";
+  }
+
+  /* ---------- 글자 상세 ---------- */
+  function hunHTML(hun, eum) {
+    return '<span class="rz"><i class="qh" aria-hidden="true">?</i>' +
+      '<i class="hq">' + esc(hun + " " + eum) + "</i></span>";
+  }
+  function isRevealed(c) { return !!(ui.showHun || ui.reveal[c]); }
+
+  function mindmapHTML(c) {
+    var kids = C.hubChildren(c, "all");
+    if (!kids.length) return "";
+    var counts = { "뜻": 0, "소리": 0 };
+    kids.forEach(function (k) {
+      var role = (k.link && k.link.parentRole) || "";
+      if (role) counts[role] = (counts[role] || 0) + 1;
+    });
+    var roleTabs = [["all", "전체 " + kids.length], ["뜻", "뜻으로 " + (counts["뜻"] || 0)], ["소리", "소리로 " + (counts["소리"] || 0)]].map(function (r) {
+      return '<button class="fchip' + (ui.mapRole === r[0] ? " on" : "") + '" data-act="maprole" data-v="' + r[0] + '">' + r[1] + "</button>";
+    }).join("");
+    var bar = '<div class="mindbar">' + roleTabs +
+      '<button class="fchip hunall' + (ui.showHun ? " on" : "") + '" data-act="hunall">' + (ui.showHun ? "뜻 가리기" : "뜻 모두 보기") + "</button>" +
+      '<span class="lg"><i class="dot" style="background:var(--mean)"></i>뜻 <i class="dot" style="background:var(--sound)"></i>소리</span></div>';
+
+    var lay = C.mindLayout(c, ui.mapRole, isRevealed);
+    if (!lay) {
+      return '<div class="mindwrap">' + bar +
+        '<div class="mindempty">이 역할로 뻗은 글자가 아직 없어요. 다른 칩을 눌러 보세요.</div></div>';
+    }
+
+    var lines = lay.links.map(function (l) {
+      return '<line class="link d' + l.depth + (l.type === "origin" ? " origin" : "") + '" x1="' + l.x1 + '" y1="' + l.y1 + '" x2="' + l.x2 + '" y2="' + l.y2 + '"/>';
+    }).join("");
+    var arrows = lay.arrows.map(function (a) {
+      return '<polygon class="arrow ' + a.type + '" points="' + a.points + '"/>';
+    }).join("");
+    var pts = lay.center.poly.map(function (p) { return p.x + "," + p.y; }).join(" ");
+
+    var labels = lay.labels.map(function (lb) {
+      var on = lb.type === "origin" ? true : (lb.wide && isRevealed(lb.owner));
+      var cls = lb.type === "origin" ? "origin" : (lb.role === "소리" ? "sound" : "mean");
+      return '<span class="plabel ' + cls + (on ? " on" : "") + '" data-owner="' + lb.owner + '" style="left:' + lb.x + "%;top:" + lb.y + '%">' +
+        '<b>' + lb.c + "</b><i>" + (lb.type === "origin" ? "어원" : esc(lb.hun + " " + lb.eum)) + "</i></span>";
+    }).join("");
+
+    var nodes = lay.nodes.map(function (nd) {
+      var g = C.glossOf(nd.c);
+      var on = isRevealed(nd.c);
+      return '<button class="node d' + nd.depth + (nd.origin ? " origin" : " role-" + nd.role) + (on ? " revealed" : "") + '" data-act="branch" data-c="' + nd.c + '" style="left:' + nd.x + "%;top:" + nd.y + '%" aria-label="' + nd.c + '">' +
+        '<span class="zc">' + nd.c + "</span>" + hunHTML(g[0], g[1]) + "</button>";
+    }).join("");
+
+    var ce = C.entry(c) || { hun: C.glossOf(c)[0], eum: C.glossOf(c)[1] };
+    var sparse = lay.center.branches <= 2 ? " sparse" : "";
+    return '<div class="mindwrap' + sparse + '">' + bar +
+      '<div class="mind" data-center="' + c + '">' +
+      '<svg class="lines" viewBox="0 0 100 100" preserveAspectRatio="none">' +
+      '<polygon class="cage" points="' + pts + '"/>' + lines + arrows + "</svg>" +
+      '<button class="node center' + (isRevealed(c) ? " revealed" : "") + '" data-act="center" data-c="' + c + '" aria-label="' + c + '">' +
+      '<span class="zc">' + c + "</span>" + hunHTML(ce.hun, ce.eum) + "</button>" +
+      nodes + labels +
+      "</div>" +
+      '<div class="mindhint">' + (ui.showHun
+        ? "퍼즐 조각을 누르면 결합 원리와 한자어가 열려요"
+        : "글자를 누르면 훈·음이 열리고, 한 번 더 누르면 설명이 열려요") + "</div>" +
+      "</div>";
+  }
+
+  function panelHTML(c) {
+    var e = C.entry(c);
+    if (!e) return "";
+    /* 2026-12-05 사용자 피드백 — "오른쪽 사진 아래는 불필요 여기서도 대원칙 깔끔하고심플하게".
+       접힌 설명(① 탄생 스토리·부품과 결합 원리·한자어)과 하단 버튼 줄을 걷어 내고,
+       마인드맵 아래 '선택한 글자의 상세 패널' 하나만 남긴다(중심 글자 ↔ 누른 노드). */
+    var isBranch = !!(ui.branch && ui.branch === c);
+    var roleChips = (e.comps || []).map(function (cp) {
+      return '<span class="chip ' + (cp[1] === "소리" ? "sound" : "mean") + '">' + cp[0] + " " + cp[1] + "</span>";
+    }).join("");
+    var ws = C.wordsFor(c).slice(0, 8);
+    var kids = C.hubChildren(c, "all").filter(function (k) { return (k.link && k.link.type) !== "origin"; });
+    var learned = S.isLearned(c);
+    var nextChips = kids.length
+      ? '<div class="nextrow"><span class="lab">여기서 또 뻗는 글자</span>' + kids.map(function (k) {
+        var g = C.glossOf(k.c);
+        return '<button class="chip acc" data-act="char" data-c="' + k.c + '">' + k.c + " " + esc(g[0] + " " + g[1]) + " ›</button>";
+      }).join("") + "</div>"
+      : "";
+    /* 썰 옆 졸라맨 낙서 — 탄생 스토리·이렇게 외우면 안 잊는다에 어울리는 장면(SVG) */
+    var doodle = (window.renderDoodle && window.renderDoodle(c, 104)) || "";
+    var doodleHTML = doodle ? '<span class="doodle">' + doodle + "</span>" : "";
+    var origin = (e.pic && window.renderPicto)
+      ? '<div class="originrow">' + window.renderPicto(e.pic, 42) + '<span class="arrow">→</span>' +
+        '<div><b>원래 모양</b>' + esc(e.shape || "") + "</div></div>"
+      : "";
+    /* 패널 머리도 두 줄 — ① 훈음 + 🔊🔊 ② 영단어 + 🔊 (2026-12-05 "위에 3칸일 필요가 없고") */
+    return '<div class="panel">' +
+      (isBranch ? '<div class="ph"><span class="pc">' + e.c + "</span>" +
+        '<div class="pmeta"><div class="pn">' + esc(e.hun + " " + e.eum) + spkPair(e.c) + "</div>" +
+        '<div class="pen">' + enBlock(charEn(e.c)) + "</div></div>" +
+        '<button class="close" data-act="closepanel" aria-label="닫기">✕</button></div>' : "") +
+      sensesHTML(e.c) +
+      (roleChips ? '<div class="how">' + roleChips + '<span class="eq">' + esc(C.formulaOf(e)) + "</span><span class=\"op\">=</span><span class=\"eq\">" + e.c + "</span></div>" : "") +
+      '<p class="pstory">' + (e.fun ? "" : doodleHTML) + esc(e.story) + "</p>" +
+      origin +
+      (e.fun ? '<div class="funbox">' + doodleHTML + "<b>😆 이렇게 외우면 안 잊는다</b><p>" + esc(e.fun) + "</p></div>" : "") +
+      (e.tip ? '<p class="ptip">💡 ' + esc(e.tip) + "</p>" : "") +
+      (ws.length ? '<div class="whead"><div><h3>이 글자가 들어간 한자어</h3><p>한자만 보고 먼저 읽어 보세요 — 누르면 음·뜻이 열려요</p></div>' + wordToggleHTML() + "</div>" + wordListHTML(ws) : "") +
+      nextChips +
+      '<div class="prow">' +
+      '<button class="btn sm' + (learned ? " ok" : " soft") + '" data-act="learn" data-c="' + e.c + '">' + (learned ? "✓ 익힘" : "익혔어요") + "</button>" +
+      (isBranch ? '<button class="btn primary sm" data-act="char" data-c="' + e.c + '">이 글자 배우기 ›</button>' : "") +
+      "</div></div>";
+  }
+
+  /* 대표 소리글자(성부) 트랙 — 소리만 빌려 주는 낱자 하나에서 뻗은 글자들 */
+  function viewSound(c) {
+    var mm = C.mindmap(c, "all");
+    if (!mm) {
+      app.innerHTML = topbar("소리글자", { back: true }) + '<div class="shell"><div class="empty">이 글자에서 뻗은 글자를 찾지 못했어요.</div></div>';
+      return;
+    }
+    var e = C.entry(c);
+    var ws = [];
+    mm.branches.forEach(function (b) {
+      C.wordsFor(b.entry.c).forEach(function (w) { if (ws.indexOf(w) < 0) ws.push(w); });
+    });
+    app.innerHTML = topbar("소리글자 " + c, { back: true }) +
+      '<div class="shell detail">' +
+      '<div class="chhead"><div class="big">' + c + "</div>" +
+      '<div class="cmeta"><div class="cline"><h2>' + esc(mm.center.hun + " " + mm.center.eum) + "</h2>" +
+      spkPair(c) + "</div>" +
+      '<div class="enline">' + enBlock(charEn(c)) + "</div>" +
+      '<div class="he">소리글자(성부) 트랙 · ' + mm.branches.length + "글자</div>" +
+      '<div class="tags"><span class="chip sound">소리만 빌려 줌</span>' +
+      (e ? '<span class="chip acc">' + e.g + "급</span>" : '<span class="chip">부품 낱자</span>') + "</div></div></div>" +
+      '<div class="story"><div class="lab">소리글자 트랙</div><p>' +
+      esc("아래 글자들은 모두 '" + mm.center.eum + "' 소리를 냅니다. 뜻은 왼쪽(또는 위)의 다른 글자가 맡고, " + c + "는 읽는 소리만 보태 줍니다.") +
+      '</p><div class="tip">💡 소리글자는 한 글자를 알면 열 글자의 읽기가 열립니다.</div></div>' +
+      mindmapHTML(c) +
+      (ui.branch ? panelHTML(ui.branch) : "") +
+      (ws.length ? '<div class="whead"><div><h3 style="font-size:15px">이 소리로 읽는 한자어</h3><p>한자만 보고 먼저 읽어 보세요 — 누르면 음·뜻이 열려요</p></div>' + wordToggleHTML() + "</div>" +
+        '<div class="card pad">' + wordListHTML(ws.slice(0, 8)) + "</div>" : "") +
+      '<div class="row" style="margin-top:16px">' +
+      (e ? '<button class="btn primary grow" data-act="char" data-c="' + c + '">글자 카드 보기</button>' : "") +
+      '<button class="btn grow" data-act="back">돌아가기</button></div>' +
+      "</div>";
+  }
+
+  function viewChar(c) {
+    var e = C.entry(c);
+    if (!e) { app.innerHTML = topbar("글자를 찾을 수 없어요", { back: true }) + '<div class="shell"><div class="empty">없는 글자예요.</div></div>'; return; }
+    var hub = C.hubChildren(c, "all");
+    var parent = C.parentOf(c);
+    app.innerHTML =
+      topbar(e.c + " " + e.hun + " " + e.eum, { back: true }) +
+      '<div class="shell detail">' +
+      /* 글자 머리는 두 줄 — ① `술 주 🔊🔊` ② `alcohol 🔊`.
+         급수·종류·주제(7급 · 파생자 · 생활·도구)와 확장·소리글자·② 조합식 칩은 걷어 냈다:
+         급수는 홈 카드·급수 필터에, 확장 수는 마인드맵 위 `전체 5` 필터에, ② 조합식은 홈 5단계 루프에 있다.
+         (2026-12-05 피드백 "위에 3칸일필요가 없고 영어가 한글 밑에 가면 별로인가" —
+          예전 3줄: 훈음+영어 / 급·종류·주제 / 확장·소리글자·② 조합식 칩) */
+      '<div class="chead">' +
+      '<div class="big">' + e.c + "</div>" +
+      '<div class="cmeta"><div class="cline"><h2>' + esc(e.hun + " " + e.eum) + "</h2>" +
+      spkPair(e.c) + "</div>" +
+      '<div class="enline">' + enBlock(charEn(e.c)) + "</div>" +
+      "</div></div>" +
+
+      (hub.length ? mindmapHTML(c) : "") +
+      (!hub.length && parent ? '<button class="upnote" data-act="char" data-c="' + parent + '">🧩 <b>' + parent + "</b>에서 뻗어 나온 글자예요 · " + parent + " 지도 보기 ›</button>" : "") +
+      panelHTML(ui.branch || c) +
+      "</div>";
+  }
+
+  /* ---------- ② 부수 조합식 ---------- */
+  function startCombo() {
+    ui.quiz = { mode: "combo", i: 0, total: 8, right: 0, wrong: [] };
+    nextComboQ();
+  }
+  function nextComboQ() {
+    var q = ui.quiz;
+    q.q = C.comboQuestion((Date.now() % 100000) + q.i * 97, { cap: S.settings().cap });
+    q.answered = false;
+    q.pick = null;
+    q.showParts = false;
+  }
+  function viewCombo() {
+    if (!ui.quiz || ui.quiz.mode !== "combo") startCombo();
+    var q = ui.quiz;
+    if (q.i >= q.total) return comboResult();
+    var qq = q.q;
+    var boxes = qq.comps.map(function (c, i) {
+      return '<span class="fbox">' + c + "</span>" + (i < qq.comps.length - 1 ? '<span class="fop">+</span>' : "");
+    }).join("");
+    var filled = q.answered && q.pick === qq.answer;
+    var opts = qq.options.map(function (o, i) {
+      var cls = "opt";
+      if (q.answered) {
+        if (i === qq.answer) cls += " right";
+        else if (i === q.pick) cls += " wrong";
+      }
+      return '<button class="' + cls + '" data-act="comboopt" data-i="' + i + '"' + (q.answered ? " disabled" : "") + ">" +
+        esc(o.hun + " " + o.eum) + (q.answered ? "<small>" + o.c + "</small>" : "") + "</button>";
+    }).join("");
+    var fb = "";
+    if (q.answered) {
+      var ok = q.pick === qq.answer;
+      fb = '<div class="fb ' + (ok ? "ok" : "no") + '"><b>' + (ok ? "정답이에요!" : "아쉬워요 — 정답은 " + qq.char + " (" + qq.hunEum + ")") + "</b>" +
+        esc(qq.formula) + " = " + qq.char + " · " + esc(qq.story || "") +
+        (qq.tip ? '<div style="margin-top:4px;font-weight:800">💡 ' + esc(qq.tip) + "</div>" : "") +
+        '<div class="row" style="margin-top:8px"><button class="btn sm soft" data-act="char" data-c="' + qq.char + '">' + qq.char + " 카드 보기 ›</button></div></div>";
+    }
+    var hint = "";
+    if (!q.answered) {
+      hint = q.showParts
+        ? '<div class="row wrap" style="justify-content:center;gap:5px;padding:2px 6px 6px">' +
+          qq.comps.map(function (c) {
+            var g = C.glossOf(c);
+            var role = (qq.roles.filter(function (r) { return r.c === c; })[0] || {}).role || "뜻";
+            return '<span class="chip ' + (role === "소리" ? "sound" : "mean") + '">' + c + " " + esc(g[0] + " " + g[1]) + " · " + role + "</span>";
+          }).join("") + '</div>'
+        : '<div class="row" style="justify-content:center;padding:0 0 6px"><button class="fchip" data-act="showparts">부품의 훈음·역할 보기</button></div>';
+    }
+    app.innerHTML = topbar("② 부수 조합식", { back: true }) +
+      '<div class="shell quizbox">' +
+      '<div class="qhead"><span class="pill">② 조합식</span>' +
+      '<div class="prog"><i style="width:' + Math.round((q.i / q.total) * 100) + '%"></i></div>' +
+      '<span class="cnt">' + (q.i + 1) + " / " + q.total + "</span></div>" +
+      '<div class="formula">' + boxes + '<span class="fop">=</span><span class="fbox blank' + (filled ? " filled" : "") + '">' + (filled ? qq.char : "□") + "</span></div>" +
+      '<p class="qtext">' + esc(qq.formula) + " — 빈칸에 들어갈 한자의 훈음을 고르세요</p>" +
+      hint +
+      '<div class="opts">' + opts + "</div>" + fb +
+      '<div class="qfoot">' +
+      (q.answered ? '<button class="btn primary lg grow" data-act="combonext">' + (q.i + 1 >= q.total ? "결과 보기" : "다음 문제 ›") + "</button>" : "") +
+      "</div>" +
+      '<p class="tiny muted center" style="margin-top:10px">뜻으로 합쳐진 글자(회의자)와 소리를 빌린 글자(형성자)를 함께 만나요.</p>' +
+      "</div>";
+  }
+  function comboResult() {
+    var q = ui.quiz;
+    app.innerHTML = topbar("② 조합식 결과", { back: true }) +
+      '<div class="shell quizbox"><div class="arena gresult">' +
+      '<div class="big">' + q.right + " / " + q.total + "</div>" +
+      "<p>합쳐서 읽는 감각이 붙었어요.</p>" +
+      (q.wrong.length ? '<p class="tiny muted">다시 볼 글자: ' + q.wrong.join(" · ") + "</p>" : '<p class="tiny muted">전부 맞혔어요! ③ 한자어 확장으로 가 볼까요?</p>') +
+      '<div class="row"><button class="btn primary" data-act="comboagain">다시 풀기</button>' +
+      '<button class="btn" data-act="goto" data-go="#/quiz/words">③ 한자어</button>' +
+      '<button class="btn" data-act="home">홈</button></div></div></div>';
+  }
+
+  /* ---------- ③ 파생 한자어(같은 훈끼리) ---------- */
+  function startWords() {
+    var pool = C.derived().filter(function (d) { return C.hasWordGroups(d.c); });
+    pool = C.shuffle(pool).slice(0, 4);
+    ui.quiz = { mode: "words", i: 0, total: Math.max(1, pool.length), right: 0, set: pool };
+    nextWordsQ();
+  }
+  function nextWordsQ() {
+    var q = ui.quiz;
+    if (q.i >= q.total) return;
+    var ch = q.set[q.i].c;
+    var groups = C.wordGroups(ch);
+    var words = [];
+    groups.forEach(function (g, gi) {
+      g.words.forEach(function (w) { words.push({ hanja: w.hanja, read: w.read, mean: w.mean, g: gi }); });
+    });
+    q.cur = { char: ch, groups: groups, words: C.shuffle(words), placed: {}, sel: null, mistakes: 0, answered: false };
+  }
+  function viewWords() {
+    if (!ui.quiz || ui.quiz.mode !== "words") startWords();
+    var q = ui.quiz;
+    if (q.i >= q.total) return wordsResult();
+    var cur = q.cur;
+    var e = C.entry(cur.char);
+    var unplaced = cur.words.filter(function (w) { return !cur.placed[w.hanja]; });
+    var pick = unplaced.map(function (w) {
+      return '<button class="wpick' + (cur.sel === w.hanja ? " sel" : "") + '" data-act="wordpick" data-h="' + w.hanja + '">' + w.hanja + '<span class="r">' + esc(w.read) + "</span></button>";
+    }).join("");
+    var slots = cur.groups.map(function (g, gi) {
+      var inG = cur.words.filter(function (w) { return cur.placed[w.hanja] && w.g === gi; });
+      return '<button class="gs" data-act="worddrop" data-g="' + gi + '">' +
+        '<div class="gh">[' + esc(g.hun) + "]</div>" +
+        '<div class="gws">' + inG.map(function (w) {
+          return '<span class="gw ' + (cur.lastWrong === w.hanja ? "wrong" : "right") + '">' + w.hanja + "</span>";
+        }).join("") + "</div></button>";
+    }).join("");
+    var fb = "";
+    if (cur.answered) {
+      fb = '<div class="fb ok"><b>좋아요! 같은 글자도 뜻이 갈린다는 걸 잡았어요.</b>' +
+        cur.groups.map(function (g) {
+          return "[" + esc(g.hun) + "] " + g.words.map(function (w) { return w.hanja + "(" + w.read + ")"; }).join(" · ");
+        }).join("<br>") + "</div>";
+    }
+    app.innerHTML = topbar("③ 한자어 확장", { back: true }) +
+      '<div class="shell quizbox">' +
+      '<div class="qhead"><span class="pill">③ 같은 훈끼리</span>' +
+      '<div class="prog"><i style="width:' + Math.round((q.i / q.total) * 100) + '%"></i></div>' +
+      '<span class="cnt">' + (q.i + 1) + " / " + q.total + "</span></div>" +
+      '<div class="chhead" style="justify-content:center;margin-bottom:2px"><div class="big" style="width:64px;height:64px;font-size:38px">' + cur.char + "</div>" +
+      "<div><h2>" + esc(e ? e.hun + " " + e.eum : cur.char) + '</h2><div class="he">한자어를 뜻에 맞게 나눠 보세요</div></div></div>' +
+      '<div class="wordpick">' + (pick || '<span class="chip ok">모두 나눴어요</span>') + "</div>" +
+      '<p class="tiny muted center" style="margin:-2px 0 8px">' + (unplaced.length ? "남은 한자어 " + unplaced.length + "개" : "") + "</p>" +
+      '<div class="gslot">' + slots + "</div>" + fb +
+      '<div class="qfoot">' +
+      (cur.answered ? '<button class="btn primary lg grow" data-act="wordsnext">' + (q.i + 1 >= q.total ? "결과 보기" : "다음 ›") + "</button>" : "") +
+      "</div>" +
+      '<p class="tiny muted center" style="margin-top:10px">한자어를 누른 뒤, 뜻 칸을 누르면 들어가요.</p>' +
+      '<div class="card pad small muted" style="margin-top:12px;line-height:1.6">💡 같은 글자도 쓰임에 따라 뜻이 갈려요. 낱자의 훈을 떠올리며 어느 칸에 맞는지 생각해 보세요.</div>' +
+      "</div>";
+  }
+  function wordsResult() {
+    app.innerHTML = topbar("③ 결과", { back: true }) +
+      '<div class="shell quizbox"><div class="arena gresult"><div class="big">' + ui.quiz.total + "단원</div>" +
+      "<p>같은 글자, 다른 뜻 — 이 감각이 한자어 독해의 힘이에요.</p>" +
+      '<div class="row"><button class="btn primary" data-act="wordsagain">다시</button>' +
+      '<button class="btn" data-act="goto" data-go="#/quiz/context">④ 문맥 빈칸</button>' +
+      '<button class="btn" data-act="home">홈</button></div></div></div>';
+  }
+
+  /* ---------- ④ 동음이의어 문맥 ---------- */
+  function startCtx() {
+    var n = C.homophones().length;
+    ui.quiz = { mode: "ctx", i: 0, total: n, right: 0, order: C.shuffle(C.homophones().map(function (_, i) { return i; })) };
+    nextCtxQ();
+  }
+  function nextCtxQ() {
+    var q = ui.quiz;
+    if (q.i >= q.total) return;
+    q.q = C.homophoneQuestion(q.order[q.i]);
+    q.answered = false;
+    q.pick = null;
+  }
+  function viewCtx() {
+    if (!ui.quiz || ui.quiz.mode !== "ctx") startCtx();
+    var q = ui.quiz;
+    if (q.i >= q.total) {
+      app.innerHTML = topbar("④ 결과", { back: true }) +
+        '<div class="shell quizbox"><div class="arena gresult"><div class="big">' + q.right + " / " + q.total + "</div>" +
+        "<p>문맥을 보고 한자를 고르는 힘, 그게 독해예요.</p>" +
+        '<div class="row"><button class="btn primary" data-act="ctxagain">다시</button>' +
+        '<button class="btn" data-act="goto" data-go="#/games">⑤ 게임</button>' +
+        '<button class="btn" data-act="home">홈</button></div></div></div>';
+      return;
+    }
+    var qq = q.q;
+    var sent = esc(qq.sentence).replace("___", '<span class="bl">' + (q.answered ? esc(qq.options[qq.answer].h) : "○○") + "</span>");
+    var opts = qq.options.map(function (o, i) {
+      var cls = "ctxopt";
+      if (q.answered) {
+        if (i === qq.answer) cls += " right";
+        else if (i === q.pick) cls += " wrong";
+      }
+      return '<button class="' + cls + '" data-act="ctxopt" data-i="' + i + '"' + (q.answered ? " disabled" : "") + ">" +
+        '<span class="h">' + o.h + "</span>" +
+        (q.answered ? '<span class="m">' + esc(o.m) + "</span>" : '<span class="m">' + (i === qq.answer ? "" : "") + "</span>") + "</button>";
+    }).join("");
+    var fb = q.answered ? '<div class="fb ' + (q.pick === qq.answer ? "ok" : "no") + '"><b>' + (q.pick === qq.answer ? "맞았어요!" : "다시 볼까요") + "</b>" + esc(qq.why) + "</div>" : "";
+    app.innerHTML = topbar("④ 동음이의어 문맥", { back: true }) +
+      '<div class="shell quizbox">' +
+      '<div class="qhead"><span class="pill">④ 문맥 빈칸</span>' +
+      '<div class="prog"><i style="width:' + Math.round((q.i / q.total) * 100) + '%"></i></div>' +
+      '<span class="cnt">' + (q.i + 1) + " / " + q.total + "</span></div>" +
+      '<p class="sentence">' + sent + "</p>" +
+      '<p class="qtext">소리는 같은데 한자가 다른 말 — 문맥에 맞는 쪽을 고르세요</p>' +
+      '<div class="ctxopts">' + opts + "</div>" + fb +
+      '<div class="qfoot">' + (q.answered ? '<button class="btn primary lg grow" data-act="ctxnext">' + (q.i + 1 >= q.total ? "결과 보기" : "다음 ›") + "</button>" : "") +
+      "</div>" +
+      (q.answered ? "" : '<div class="card pad small muted" style="margin-top:14px">💡 낱자 풀이와 뜻은 답을 고른 뒤에 열려요.</div>') +
+      "</div>";
+  }
+
+  /* ---------- ⑤ 이야기 · 게임 ---------- */
+  function viewStories() {
+    var storyList = C.stories().map(function (s) {
+      var has = !!C.entry(s.tag);
+      return '<div class="sitem"><div class="st"><span class="sc">' + s.char + "</span>" +
+        "<h4>" + esc(s.title) + '</h4><span class="tag">' + esc(s.tag) + "</span></div>" +
+        "<p>" + esc(s.body) + "</p>" +
+        (has ? '<div class="row" style="margin-top:8px"><button class="btn sm soft" data-act="char" data-c="' + s.tag + '">' + s.tag + " 글자 보기 ›</button></div>" : "") + "</div>";
+    }).join("");
+    app.innerHTML = topbar("신기한 한자 이야기", { back: true }) +
+      '<div class="shell"><div class="storylist">' + storyList + "</div>" +
+      '<div class="row" style="margin-top:14px"><button class="btn primary grow" data-act="goto" data-go="#/game/combo">게임으로 이어가기 ›</button></div></div>';
+  }
+  function viewGames() {
+    app.innerHTML = topbar("⑤ 게임", { back: true }) +
+      '<div class="shell home">' +
+      '<div class="sec"><div><h3>미니 게임 2종</h3><p>어휘를 손끝으로 익히는 시간</p></div></div>' +
+      '<div class="games">' +
+      '<button class="gamecard" data-act="goto" data-go="#/game/combo"><div class="ic">🧩</div><h4>부수 합체</h4><p>60초 · 부품을 골라 글자 완성</p></button>' +
+      '<button class="gamecard" data-act="goto" data-go="#/game/match"><div class="ic">🀄</div><h4>한자어 한짝</h4><p>한자어와 뜻을 짝지어 없애기</p></button>' +
+      "</div>" +
+      '<div class="sec"><div><h3>이야기 카드</h3><p>게임 사이 한 장씩</p></div>' +
+      '<button class="link" data-act="goto" data-go="#/stories">모두 보기 ›</button></div>' +
+      '<button class="storycard" data-act="goto" data-go="#/stories"><span class="tag">오늘의 썰</span><h4>' + esc(C.stories()[0].title) + "</h4><p>" + esc(C.stories()[0].body.slice(0, 76)) + "…</p></button>" +
+      "</div>";
+  }
+  function viewGameCombo() {
+    app.innerHTML = topbar("🧩 부수 합체", { back: true }) + '<div class="shell gamebox"><div id="gameRoot"></div></div>';
+    var root = document.getElementById("gameRoot");
+    ui.stopGame = window.HanjaGames.combo(root, {
+      onLeave: function () { location.hash = "#/games"; },
+      onFinish: function (st) { if (st.solved.length) toast("합체한 글자 " + st.solved.length + "개!", "ok"); }
+    }).stop;
+  }
+  function viewGameMatch() {
+    app.innerHTML = topbar("🀄 한자어 한짝", { back: true }) + '<div class="shell gamebox"><div id="gameRoot"></div></div>';
+    var root = document.getElementById("gameRoot");
+    ui.stopGame = window.HanjaGames.match(root, {
+      pairs: 6,
+      onLeave: function () { location.hash = "#/games"; }
+    }).stop;
+  }
+
+  /* ---------- 사전: 비슷한 글자 · 헷갈리는 말 · 소리글자 모음 · 주제 묶음 ----------
+     원장님이 직접 모은 자료(블로그 「재미있는 한자이야기」 14편, 드라이브 81칸 HWP·소리글자모음)를
+     앱 안에서 읽고 비교하는 자리다. 글자 카드와 달리 급수·주제 필터를 걸지 않는다(2026-12-06). */
+  var DICT = [
+    { kind: "like", label: "비슷한 글자", sub: "닮아서 헷갈리는 글자를 나란히" },
+    { kind: "trap", label: "헷갈리는 말", sub: "잘못 쓰기 쉬운 한자어" },
+    { kind: "head", label: "소리글자", sub: "소리를 빌려 주는 낱자" },
+    { kind: "pack", label: "주제 묶음", sub: "81칸 부수·주제 판" }
+  ];
+  function dictCount(kind) {
+    var d = C.dictCounts();
+    if (kind === "trap") return d.trap + d.multi;
+    return d[kind] || 0;
+  }
+  function dictTabs(cur) {
+    return '<div class="dtabs">' + DICT.map(function (d) {
+      return '<button class="dtab' + (d.kind === cur ? " on" : "") + '" data-act="goto" data-go="#/dict/' + d.kind + '">' + d.label + "</button>";
+    }).join("") + "</div>";
+  }
+  function glossof(c) { return C.glossOf(c); }
+  function bigChar(c, hun, eum) {
+    var e = C.entry(c);
+    var en = charEn(c);
+    return '<div class="lbig">' +
+      '<span class="lc">' + esc(c) + "</span>" +
+      '<span class="lhe">' + esc(hun + " " + eum) + "</span>" +
+      spkPair(c) + (en ? '<span class="len">' + enBlock(en) + "</span>" : "") +
+      (e ? '<button class="btn sm soft lbtn" data-act="char" data-c="' + esc(c) + '">카드 ›</button>' : "") +
+      "</div>";
+  }
+  function dictList(kind) {
+    if (kind === "trap") {
+      var tr = C.traps().map(function (t) {
+        return '<button class="dictrow" data-act="goto" data-go="#/dict/trap/' + t.id + '">' +
+          '<span class="dh">' + esc(t.word) + "</span>" +
+          '<span class="dtx"><b>' + esc(t.read) + (t.guess ? ' <s>' + esc(t.guess) + "</s>" : "") + "</b><i>" + esc(t.mean) + "</i></span>" +
+          '<span class="arw">›</span></button>';
+      }).join("");
+      var mu = C.multiSenses().map(function (m) {
+        return '<button class="dictrow" data-act="goto" data-go="#/dict/trap/' + m.id + '">' +
+          '<span class="dh">' + esc(m.c) + "</span>" +
+          '<span class="dtx"><b>' + esc(m.hun) + " · " + esc(m.hun2) + "</b><i>두 가지 뜻으로 쓰는 글자</i></span>" +
+          '<span class="arw">›</span></button>';
+      }).join("");
+      return '<div class="sec"><div><h3>잘못 쓰기 쉬운 한자어</h3><p>취소선은 흔히 틀리는 모양</p></div></div>' +
+        '<div class="dictlist">' + tr + "</div>" +
+        '<div class="sec"><div><h3>한 글자, 두 가지 뜻</h3><p>뜻에 따라 읽는 자리가 달라요</p></div></div>' +
+        '<div class="dictlist">' + mu + "</div>";
+    }
+    if (kind === "like") {
+      return '<p class="tiny muted" style="margin:2px 2px 8px">같은 부품을 이고 있는 글자끼리 모았어요. 무엇이 다른지 먼저 말해 보세요.</p>' +
+        '<div class="dictlist">' + C.lookalike().map(function (g) {
+          return '<button class="dictrow" data-act="goto" data-go="#/dict/like/' + g.id + '">' +
+            '<span class="dh">' + g.chars.map(function (c) { return c[0]; }).join("") + "</span>" +
+            '<span class="dtx"><b>' + esc(g.label) + "</b><i>" + esc(g.chars.map(function (c) { return c[1] + " " + c[2]; }).join(" · ")) + "</i></span>" +
+            '<span class="arw">›</span></button>';
+        }).join("") + "</div>";
+    }
+    if (kind === "head") {
+      return '<p class="tiny muted" style="margin:2px 2px 8px">한 낱자가 소리를 빌려 주면 그 소리로 읽는 글자가 무리로 늘어나요. 낱자를 누르면 무리 전체를 볼 수 있어요.</p>' +
+        '<div class="dictgrid2">' + C.soundheads().map(function (h) {
+          return '<button class="hcard" data-act="goto" data-go="#/dict/head/' + encodeURIComponent(h.c) + '">' +
+            '<span class="hc">' + esc(h.c) + '</span><span class="hh">' + esc(h.hun + " " + h.eum) + '</span>' +
+            '<span class="hn">' + C.soundheadCount(h.c) + "글자</span></button>";
+        }).join("") + "</div>";
+    }
+    return '<p class="tiny muted" style="margin:2px 2px 8px">원장님이 81칸 판에 주제·부수별로 모아 둔 글자예요. 판을 누르면 9×9로 펼쳐집니다.</p>' +
+      '<div class="dictlist">' + C.packs().map(function (p) {
+        return '<button class="dictrow" data-act="goto" data-go="#/dict/pack/' + encodeURIComponent(p.id) + '">' +
+          '<span class="dic">' + esc(p.icon || "漢") + '</span>' +
+          '<span class="dtx"><b>' + esc(p.label) + '</b><i>' + esc(p.desc) + '</i></span>' +
+          '<span class="dn">' + p.count + "자</span><span class=\"arw\">›</span></button>";
+      }).join("") + "</div>";
+  }
+  function dictDetail(kind, id) {
+    if (kind === "like") {
+      var g = C.lookalikeGroup(id);
+      if (!g) return dictList("like");
+      return '<div class="sec"><div><h3>' + esc(g.label) + '</h3><p>' + esc(g.src || "원장님 정리 자료") + '</p></div></div>' +
+        '<div class="lrow">' + g.chars.map(function (c) { return bigChar(c[0], c[1], c[2]); }).join("") + "</div>" +
+        '<div class="card pad whybox" style="margin-top:12px"><div class="slab">어디가 다른가</div><p>' + esc(g.why) + "</p></div>" +
+        '<div class="row" style="margin-top:12px"><button class="btn soft grow" data-act="goto" data-go="#/dict/like">다른 묶음 보기 ›</button></div>';
+    }
+    if (kind === "trap") {
+      var t = C.trap(id), m = null;
+      if (!t) { m = C.multiSense(id); }
+      if (m) {
+        var gg = glossof(m.c);
+        return '<div class="sec"><div><h3>' + esc(m.c) + " · " + esc(m.hun) + '</h3><p>' + esc(m.src || "원장님 정리 자료") + '</p></div></div>' +
+          '<div class="traphead"><span class="tw">' + esc(m.c) + '</span><span class="tr">' + esc(m.hun) + " / " + esc(m.hun2) + "</span>" + spkPair(m.c) + "</div>" +
+          '<div class="card pad whybox" style="margin-top:12px"><div class="slab">왜 두 뜻인가</div><p>' + esc(m.why) + "</p></div>" +
+          (C.entry(m.c) ? '<div class="row" style="margin-top:12px"><button class="btn soft grow" data-act="char" data-c="' + esc(m.c) + '">' + esc(m.c) + ' 글자 카드 ›</button></div>' : "") +
+          '<div class="row" style="margin-top:8px"><button class="btn soft grow" data-act="goto" data-go="#/dict/trap">다른 말 보기 ›</button></div>';
+      }
+      if (!t) return dictList("trap");
+      return '<div class="sec"><div><h3>' + esc(t.mean) + '</h3><p>' + esc(t.src || "원장님 정리 자료") + '</p></div></div>' +
+        '<div class="traphead"><span class="tw">' + esc(t.word) + '</span><span class="tr">' + esc(t.read) + "</span>" + spkPair(t.word) + "</div>" +
+        (t.guess ? '<div class="wrongline">흔히 이렇게 쓴다 <s>' + esc(t.guess) + "</s></div>" : "") +
+        '<div class="card pad whybox" style="margin-top:10px"><div class="slab">왜 이 글자인가</div><p>' + esc(t.why) + "</p>" +
+        '<div class="row wrap" style="gap:5px;margin-top:8px">' + (t.chars || []).map(function (c) {
+          var e = C.entry(c[0]);
+          var chip = '<span class="chip">' + esc(c[0]) + " " + esc(c[1] + " " + c[2]) + "</span>";
+          return e ? '<button class="chip acc" data-act="char" data-c="' + esc(c[0]) + '">' + esc(c[0]) + " " + esc(c[1] + " " + c[2]) + " ›</button>" : chip;
+        }).join("") + "</div></div>" +
+        '<div class="row" style="margin-top:12px"><button class="btn soft grow" data-act="goto" data-go="#/dict/trap">다른 말 보기 ›</button></div>';
+    }
+    if (kind === "head") {
+      var h = C.soundhead(id);
+      if (!h) return dictList("head");
+      return '<div class="sec"><div><h3>' + esc(h.c) + " · " + esc(h.hun + " " + h.eum) + '</h3><p>소리를 빌려 준 낱자 · ' + C.soundheadCount(id) + "글자</p></div></div>" +
+        '<div class="bigone"><span class="lc">' + esc(h.c) + '</span><span class="lhe">' + esc(h.hun + " " + h.eum) + "</span>" + spkPair(h.c) + "</div>" +
+        h.groups.map(function (grp) {
+          return '<div class="hgrp"><div class="hlabel"><b>' + esc(grp.sound) + '</b> 소리로 나는 글자</div><div class="hchips">' +
+            grp.items.map(function (it) {
+              var cc = it[0], hh = it[1], ee = it[2];
+              var e = C.entry(cc);
+              var inner = '<span class="hcc">' + esc(cc) + '</span><span class="hch">' + esc(hh + " " + ee) + "</span>";
+              return e ? '<button class="hchip on" data-act="char" data-c="' + esc(cc) + '">' + inner + "</button>"
+                : '<span class="hchip">' + inner + "</span>";
+            }).join("") + "</div></div>";
+        }).join("") +
+        '<div class="row" style="margin-top:12px"><button class="btn soft grow" data-act="goto" data-go="#/dict/head">다른 낱자 보기 ›</button></div>';
+    }
+    var p = C.pack(id);
+    if (!p) return dictList("pack");
+    var known = 0, cells = "";
+    p.rows.forEach(function (row) {
+      row.forEach(function (c) {
+        if (!c) { cells += '<span class="pcell empty"></span>'; return; }
+        var note = C.noteOf(c, p.notes);
+        if (note[0]) known++;
+        cells += '<button class="pcell' + (ui.packPick === c ? " on" : "") + '" data-act="packcell" data-c="' + esc(c) + '">' + esc(c) + "</button>";
+      });
+    });
+    var info = "";
+    if (ui.packPick) {
+      var note2 = C.noteOf(ui.packPick, p.notes), e2 = C.entry(ui.packPick);
+      info = '<div class="packinfo"><b>' + esc(ui.packPick) + '</b><span>' + (note2[0] ? esc(note2[0] + " " + note2[1]) : "훈음이 아직 없어요") + "</span>" +
+        spkPair(ui.packPick) + (e2 ? '<button class="btn sm soft" data-act="char" data-c="' + esc(ui.packPick) + '">글자 카드 ›</button>' : "") + "</div>";
+    }
+    return '<div class="sec"><div><h3>' + esc(p.icon) + " " + esc(p.label) + '</h3><p>' + esc(p.desc) + " · " + p.count + "자</p></div></div>" +
+      '<div class="packgrid">' + cells + "</div>" + info +
+      '<p class="tiny muted" style="margin:8px 2px 0">글자를 누르면 훈음이 보여요. 판 ' + p.count + "자 중 " + known + "자에 원장님이 훈음을 적어 두었습니다.</p>" +
+      '<div class="row" style="margin-top:12px"><button class="btn soft grow" data-act="goto" data-go="#/dict/pack">다른 판 보기 ›</button></div>';
+  }
+  function viewDict(kind, id) {
+    kind = kind || "like";
+    var ok = DICT.filter(function (d) { return d.kind === kind; })[0];
+    if (!ok) kind = "like";
+    var title = ok ? ok.label : "사전";
+    var body = id ? dictDetail(kind, id) : dictList(kind);
+    app.innerHTML = topbar(title, { back: true }) +
+      '<div class="shell home dict">' + dictTabs(kind) + body + "</div>";
+  }
+
+  /* ---------- 복습 ---------- */
+  function viewReview() {
+    var due = S.dueList(), wrong = S.wrongList(), st = S.stats();
+    var dueHTML = due.length ? due.map(function (d) {
+      var e = C.entry(d.c);
+      return '<button class="charcard" data-act="char" data-c="' + d.c + '"><span class="gg">D+' + (d.level + 1) + "</span>" +
+        '<div class="ch">' + d.c + "</div><div class=\"he\">" + esc(e ? e.hun + " " + e.eum : "") + "</div></button>";
+    }).join("") : '<div class="empty">오늘 다시 볼 글자가 없어요. 새 글자를 만나 볼까요?</div>';
+    app.innerHTML = topbar("복습 노트", { back: true }) +
+      '<div class="shell home">' +
+      '<div class="statrow">' +
+      '<div class="stat"><b>' + st.learned + "</b><span>익힌 글자</span></div>" +
+      '<div class="stat"><b>' + st.due + "</b><span>오늘 복습</span></div>" +
+      '<div class="stat"><b>' + st.wrong + "</b><span>틀린 글자</span></div>" +
+      '<div class="stat"><b>' + st.streak + "</b><span>연속 일수</span></div></div>" +
+      '<div class="sec"><div><h3>오늘 다시 만날 글자</h3><p>맞히면 3일 → 7일 → 15일 → 30일로 벌어져요</p></div></div>' +
+      '<div class="chars">' + dueHTML + "</div>" +
+      (wrong.length ? '<div class="sec"><div><h3>틀린 글자</h3><p>많이 틀린 순서</p></div></div><div class="chars">' +
+        wrong.slice(0, 12).map(function (w) {
+          var e = C.entry(w.c);
+          return '<button class="charcard" data-act="char" data-c="' + w.c + '"><span class="gg">' + w.n + "회</span>" +
+            '<div class="ch">' + w.c + "</div><div class=\"he\">" + esc(e ? e.hun + " " + e.eum : "") + "</div></button>";
+        }).join("") + "</div>" : "") +
+      '<div class="row" style="margin-top:16px"><button class="btn primary grow" data-act="goto" data-go="#/quiz/combo">조합식으로 복습 ›</button></div>' +
+      "</div>";
+  }
+
+  /* ---------- 라우터 ---------- */
+  function route() {
+    if (ui.stopGame) { try { ui.stopGame(); } catch (e) { } ui.stopGame = null; }
+    var h = (location.hash || "#/").replace(/^#\/?/, "");
+    var p = h.split("/").filter(Boolean);
+    if (!p.length) return viewHome();
+    switch (p[0]) {
+      case "char": return viewChar(decodeURIComponent(p[1] || ""));
+      case "quiz":
+        if (p[1] === "combo") return viewCombo();
+        if (p[1] === "words") return viewWords();
+        if (p[1] === "context") return viewCtx();
+        return viewHome();
+      case "games": return viewGames();
+      case "game":
+        if (p[1] === "combo") return viewGameCombo();
+        if (p[1] === "match") return viewGameMatch();
+        return viewGames();
+      case "stories": return viewStories();
+      case "dict": return viewDict(p[1] || "like", p[2] ? decodeURIComponent(p[2]) : "");
+      case "sound": return viewSound(decodeURIComponent(p[1] || ""));
+      case "review": return viewReview();
+      default: return viewHome();
+    }
+  }
+
+  /* ---------- 이벤트 ---------- */
+  document.addEventListener("click", function (e) {
+    var el = e.target.closest("[data-act]");
+    if (!el) return;
+    var act = el.getAttribute("data-act");
+    var q = ui.quiz;
+    switch (act) {
+      case "none": break;
+      case "speak": {
+        /* 🔊 는 한자어 행을 펼치거나 접는 클릭과 겹치면 안 된다 → 전파를 반드시 끊는다. */
+        e.stopPropagation();
+        speak(el.getAttribute("data-lang"), el.getAttribute("data-text"), el);
+        break;
+      }
+      case "back":
+        if (history.length > 1) history.back(); else location.hash = "#/";
+        break;
+      case "home": location.hash = "#/"; break;
+      case "goto": location.hash = el.getAttribute("data-go"); break;
+      case "grade":
+        S.settings({ cap: el.getAttribute("data-v") === "all" ? "all" : Number(el.getAttribute("data-v")) });
+        render({ keepScroll: true }); break;
+      case "gradecycle": {
+        var caps = ["all", 8, 7, 6, 5, 4, 3, 2];
+        var cur = String(capValue());
+        var i = caps.map(String).indexOf(cur);
+        S.settings({ cap: caps[(i + 1) % caps.length] });
+        render({ keepScroll: true });
+        toast("급수 상한: " + capLabel());
+        break;
+      }
+      case "gradepick":
+        window.scrollTo({ top: 0, behavior: "smooth" }); break;
+      case "kind": S.settings({ kind: el.getAttribute("data-v") }); render({ keepScroll: true }); break;
+      case "theme": S.settings({ theme: el.getAttribute("data-v") }); render({ keepScroll: true }); break;
+      case "char": ui.branch = null; location.hash = "#/char/" + encodeURIComponent(el.getAttribute("data-c")); break;
+      case "sound": ui.branch = null; location.hash = "#/sound/" + encodeURIComponent(el.getAttribute("data-c")); break;
+      case "branch": {
+        var bc = el.getAttribute("data-c");
+        if (!isRevealed(bc)) { ui.reveal[bc] = true; render({ keepScroll: true }); break; }
+        ui.branch = ui.branch === bc ? null : bc;
+        render({ keepScroll: true });
+        if (ui.branch) setTimeout(function () {
+          var p = document.querySelector(".panel");
+          if (p) p.scrollIntoView({ block: "center", behavior: "smooth" });
+        }, 30);
+        break;
+      }
+      case "center":
+        if (!ui.showHun) { ui.reveal[el.getAttribute("data-c")] = true; render({ keepScroll: true }); }
+        break;
+      case "hunall":
+        ui.showHun = !ui.showHun;
+        render({ keepScroll: true });
+        break;
+      case "closepanel": ui.branch = null; render({ keepScroll: true }); break;
+      case "packcell": ui.packPick = el.getAttribute("data-c"); render({ keepScroll: true }); break;
+      case "wordopen": {
+        var hw = el.getAttribute("data-h");
+        if (ui.wordAll) { ui.wordAll = false; ui.wordOpen = {}; }
+        ui.wordOpen[hw] = !ui.wordOpen[hw];
+        render({ keepScroll: true });
+        break;
+      }
+      case "wordall":
+        ui.wordAll = !ui.wordAll;
+        ui.wordOpen = {};
+        render({ keepScroll: true });
+        break;
+      case "maprole": ui.mapRole = el.getAttribute("data-v"); render({ keepScroll: true }); break;
+      case "learn":
+        S.learn(el.getAttribute("data-c"));
+        toast("익혔어요! 복습 일정에 넣었습니다", "ok");
+        render({ keepScroll: true });
+        break;
+      case "comboopt": {
+        if (!q || q.answered) break;
+        var idx = Number(el.getAttribute("data-i"));
+        q.answered = true; q.pick = idx;
+        var ok = idx === q.q.answer;
+        if (ok) q.right++; else q.wrong.push(q.q.char);
+        S.record(q.q.char, ok);
+        render({ keepScroll: true });
+        break;
+      }
+      case "combonext": q.i++; nextComboQ(); render({ keepScroll: true }); break;
+      case "comboagain": startCombo(); render(); break;
+      case "wordpick": {
+        var cur = ui.quiz && ui.quiz.cur;
+        if (!cur || cur.answered) break;
+        cur.sel = el.getAttribute("data-h");
+        render({ keepScroll: true });
+        break;
+      }
+      case "worddrop": {
+        var cur2 = ui.quiz && ui.quiz.cur;
+        if (!cur2 || !cur2.sel || cur2.answered) break;
+        var gi = Number(el.getAttribute("data-g"));
+        var w = cur2.words.filter(function (x) { return x.hanja === cur2.sel; })[0];
+        if (w && w.g === gi) {
+          cur2.placed[w.hanja] = true;
+          cur2.sel = null;
+          cur2.lastWrong = null;
+          if (Object.keys(cur2.placed).length === cur2.words.length) cur2.answered = true;
+          if (cur2.answered) ui.quiz.right++;
+          render({ keepScroll: true });
+        } else {
+          cur2.mistakes++;
+          cur2.lastWrong = cur2.sel;
+          cur2.sel = null;
+          S.record(cur2.char, false);
+          render({ keepScroll: true });
+          toast("다른 뜻 칸이에요. 한자어의 낱자 뜻을 떠올려 보세요", "no");
+        }
+        break;
+      }
+      case "wordsnext": q.i++; nextWordsQ(); render({ keepScroll: true }); break;
+      case "wordsagain": startWords(); render(); break;
+      case "ctxopt": {
+        if (!q || q.answered) break;
+        var ci = Number(el.getAttribute("data-i"));
+        q.answered = true; q.pick = ci;
+        var cok = ci === q.q.answer;
+        if (cok) q.right++;
+        render({ keepScroll: true });
+        break;
+      }
+      case "showpart":
+      case "showparts":
+        if (q) { q.showParts = !q.showParts; render({ keepScroll: true }); }
+        break;
+      case "ctxnext": q.i++; nextCtxQ(); render({ keepScroll: true }); break;
+      case "ctxagain": startCtx(); render(); break;
+      case "reset":
+        if (window.confirm("학습 기록을 모두 지울까요? 되돌릴 수 없어요.")) { S.reset(); toast("기록을 지웠어요"); render(); }
+        break;
+    }
+  });
+
+  /* div 로 만든 클릭 카드(.wcard)는 키보드 Enter·Space 로도 열리게 한다. */
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== " " && e.key !== "Spacebar") return;
+    var el = e.target && e.target.closest ? e.target.closest('[data-act][role="button"]') : null;
+    if (!el) return;
+    e.preventDefault();
+    el.click();
+  });
+
+  window.addEventListener("hashchange", function () { ui.branch = null; ui.mapRole = "all"; ui.reveal = {}; ui.wordOpen = {}; ui.wordAll = false; route(); });
+  window.__hanjaUI = ui;   // 검사 도구가 현재 문제·화면 상태를 읽는 통로(앱 동작에는 쓰지 않음)
+  if (!location.hash) location.hash = "#/";
+  route();
+})();
