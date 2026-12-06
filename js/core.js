@@ -711,6 +711,47 @@
     });
   }
 
+  /* ---------- 한자어 짝짓기 6쌍 줄긋기 · 글자 수 맞춤 시간 (2026-12-06) ----------
+     한 판 = 왼쪽 한자어 6장 ↔ 오른쪽 뜻 6장(카드 12장). 판마다 그 12장의 글자 수로
+     제한시간을 새로 계산한다 — 긴 한자어·긴 뜻이 많은 판은 조금 더, 짧은 판은 더 촉박하게.
+     기본 9초 + 글자당 0.15초, 12~24초 사이, 시계 상한 30초. */
+  var MATCH_TIME = { base: 9, perChar: 0.15, min: 12, max: 24, cap: 30, perBoard: 6 };
+
+  /* 카드에 실제로 보이는 글자 수 — 왼쪽은 한자어 + 읽기, 오른쪽은 뜻 */
+  function pairChars(p) {
+    return String((p && p.hanja) || "").length + String((p && p.read) || "").length
+      + String((p && p.mean) || "").length;
+  }
+
+  function matchChars(pairs) {
+    var n = 0;
+    (pairs || []).forEach(function (p) { n += pairChars(p); });
+    return n;
+  }
+
+  function matchSec(chars) {
+    var t = MATCH_TIME;
+    var raw = t.base + t.perChar * Math.max(0, Number(chars) || 0);
+    var lo = Math.min(t.min, t.cap), hi = Math.max(lo, Math.min(t.max, t.cap));
+    return Math.round(Math.max(lo, Math.min(hi, raw)) * 10) / 10;
+  }
+
+  /* 한 판에 쓸 6쌍 — 글자 수와 시간까지 함께 준다 */
+  function matchBoard(pairs) {
+    var list = (pairs || []).map(function (p) {
+      return { hanja: p.hanja, read: p.read, mean: p.mean, parts: p.parts || splitWord(p.hanja) };
+    });
+    var chars = matchChars(list);
+    return { pairs: list, chars: chars, sec: matchSec(chars) };
+  }
+
+  /* 전체 한자어를 섞은 덱 — 게임이 앞에서부터 6쌍씩 꺼내 쓰고, 다 쓰면 다시 섞는다 */
+  function matchDeck(seed) {
+    return shuffle(WORD_LIST, rng(seed == null ? 23 : seed)).map(function (w) {
+      return { hanja: w.hanja, read: w.read, mean: w.mean, parts: splitWord(w.hanja) };
+    });
+  }
+
   /* ---------- 원장님 정리 자료 묶음 (2026-12-06) ----------
      비슷한 글자 · 헷갈리는 말 · 한 글자 여러 뜻 · 소리글자 모음 · 81칸 주제 묶음.
      글자 카드와 달리 '읽고 비교하는 사전'이라 급수·주제 필터를 걸지 않는다. */
@@ -794,6 +835,8 @@
     formulaOf: formulaOf, comboQuestion: comboQuestion, comboGameRound: comboGameRound,
     homophoneQuestion: homophoneQuestion, homophones: homophones,
     stories: stories, storyFor: storyFor, matchPairs: matchPairs,
+    MATCH_TIME: MATCH_TIME, pairChars: pairChars, matchChars: matchChars, matchSec: matchSec,
+    matchBoard: matchBoard, matchDeck: matchDeck,
     lookalike: lookalike, lookalikeGroup: lookalikeGroup, traps: traps, trap: trap,
     multiSenses: multiSenses, multiSense: multiSense, soundheads: soundheads, soundhead: soundhead,
     soundheadCount: soundheadCount, packs: packs, pack: pack, noteOf: noteOf, dictCounts: dictCounts,

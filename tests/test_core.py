@@ -307,6 +307,32 @@ class CoreTest(unittest.TestCase):
         self.assertEqual(len({p["hanja"] for p in pairs}), 6)
         self.assertTrue(all(len(p["parts"]) >= 2 for p in pairs))
 
+    def test_match_time_by_chars(self):
+        """6쌍 줄긋기 — 판 시간 = 9 + 0.15 × 글자수 (12~24초, 상한 30초)"""
+        T = j(self.ctx, "HanjaCore.MATCH_TIME")
+        self.assertEqual((T["base"], T["perChar"], T["min"], T["max"], T["cap"]), (9, 0.15, 12, 24, 30))
+        self.assertEqual(T["perBoard"], 6)
+        # 글자 수 = 한자어 + 읽기 + 뜻
+        self.assertEqual(j(self.ctx, "HanjaCore.pairChars({hanja:'學校',read:'학교',mean:'학교'})"), 6)
+        self.assertEqual(j(self.ctx, "HanjaCore.matchSec(0)"), 12)             # 짧은 판 = 최소
+        self.assertAlmostEqual(j(self.ctx, "HanjaCore.matchSec(20)"), 12, places=2)
+        self.assertAlmostEqual(j(self.ctx, "HanjaCore.matchSec(60)"), 18, places=2)   # 9 + 9
+        self.assertAlmostEqual(j(self.ctx, "HanjaCore.matchSec(100)"), 24, places=2)  # 24 (상한)
+        self.assertEqual(j(self.ctx, "HanjaCore.matchSec(100000)"), 24)               # 아무리 길어도 24
+        # 판 = 6쌍 + 글자 수 + 시간을 함께 준다
+        b = j(self.ctx, """(function(){
+          var pairs = HanjaCore.matchPairs(7, 6);
+          var b = HanjaCore.matchBoard(pairs);
+          var sum = 0; pairs.forEach(function(p){ sum += HanjaCore.pairChars(p); });
+          return {n: b.pairs.length, chars: b.chars, sum: sum, sec: b.sec, want: HanjaCore.matchSec(sum)};
+        })()""")
+        self.assertEqual((b["n"], b["chars"]), (6, b["sum"]))
+        self.assertEqual(b["sec"], b["want"])
+        self.assertTrue(12 <= b["sec"] <= 24, b["sec"])
+        # 덱은 전체 한자어를 섞어 둔다 (판마다 6쌍씩 꺼내 쓴다)
+        deck = j(self.ctx, "HanjaCore.matchDeck(3).length")
+        self.assertGreaterEqual(deck, 12)
+
     # ---------- 사전(원장님 정리 자료) 조회 ----------
     def test_dict_lookup(self):
         self.assertEqual(j(self.ctx, "HanjaCore.lookalikeGroup('song').label"), "보내다 · 남기다")

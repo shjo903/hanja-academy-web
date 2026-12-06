@@ -298,7 +298,7 @@
       '<div class="sec"><div><h3>미니 게임</h3><p>합체 · 짝짓기로 손끝 기억까지</p></div></div>' +
       '<div class="games">' +
       '<button class="gamecard" data-act="goto" data-go="#/game/combo"><div class="ic">🧩</div><h4>부수 합체</h4><p>60초 안에 몇 글자?</p></button>' +
-      '<button class="gamecard" data-act="goto" data-go="#/game/match"><div class="ic">🀄</div><h4>한자어 한짝</h4><p>뜻과 짝을 빨리</p></button>' +
+      '<button class="gamecard" data-act="goto" data-go="#/game/match"><div class="ic">🀄</div><h4>한자어 한짝</h4><p>6쌍 줄 긋기 · 글자 수 맞춤</p></button>' +
       "</div>" +
 
       '<div class="sec"><div><h3>복습</h3><p>틀린 글자는 1·3·7·15·30일 뒤 다시</p></div>' +
@@ -698,7 +698,7 @@
       '<div class="sec"><div><h3>미니 게임 2종</h3><p>어휘를 손끝으로 익히는 시간</p></div></div>' +
       '<div class="games">' +
       '<button class="gamecard" data-act="goto" data-go="#/game/combo"><div class="ic">🧩</div><h4>부수 합체</h4><p>60초 · 부품을 골라 글자 완성</p></button>' +
-      '<button class="gamecard" data-act="goto" data-go="#/game/match"><div class="ic">🀄</div><h4>한자어 한짝</h4><p>한자어와 뜻을 짝지어 없애기</p></button>' +
+      '<button class="gamecard" data-act="goto" data-go="#/game/match"><div class="ic">🀄</div><h4>한자어 한짝</h4><p>왼쪽 한자어 ↔ 오른쪽 뜻을 선으로 잇기</p></button>' +
       "</div>" +
       '<div class="sec"><div><h3>이야기 카드</h3><p>게임 사이 한 장씩</p></div>' +
       '<button class="link" data-act="goto" data-go="#/stories">모두 보기 ›</button></div>' +
@@ -716,10 +716,17 @@
   function viewGameMatch() {
     app.innerHTML = topbar("🀄 한자어 한짝", { back: true }) + '<div class="shell gamebox"><div id="gameRoot"></div></div>';
     var root = document.getElementById("gameRoot");
-    ui.stopGame = window.HanjaGames.match(root, {
-      pairs: 6,
-      onLeave: function () { location.hash = "#/games"; }
-    }).stop;
+    /* 한 번 더 — 새 판을 같은 자리에 다시 연다. 예전 게임의 타이머는 stop()으로 반드시 끊는다 */
+    function start() {
+      if (ui.stopGame) { try { ui.stopGame(); } catch (e) { } ui.stopGame = null; }
+      root.innerHTML = "";
+      ui.stopGame = window.HanjaGames.match(root, {
+        pairs: 6,
+        onRestart: start,
+        onLeave: function () { location.hash = "#/games"; }
+      }).stop;
+    }
+    start();
   }
 
   /* ---------- 사전: 비슷한 글자 · 헷갈리는 말 · 소리글자 모음 · 주제 묶음 ----------

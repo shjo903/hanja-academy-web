@@ -960,36 +960,78 @@ class UiTest(unittest.TestCase):
         pg.screenshot(path=os.path.join(SCREENS, "test_game_combo_phone.png"), full_page=True)
 
     def test_game_match(self):
+        """6쌍 줄긋기 — 좌우 6장씩, 차례로 눌러야 선이 그어지고 틀리면 감점."""
         pg = self.page()
         self.open(pg, "#/game/match")
-        cards = pg.evaluate("document.getElementById('gameRoot').__cards.map(function(c,i){return {i:i,key:c.key,kind:c.kind}})")
-        w = [c for c in cards if c["kind"] == "w"][0]
-        m = [c for c in cards if c["kind"] == "m" and c["key"] == w["key"]][0]
-        pg.click('#gameRoot [data-card="%d"]' % w["i"])
+        st = pg.evaluate("document.getElementById('gameRoot').__st2")
+        self.assertEqual(len(st["left"]), 6, "왼쪽 한자어 6장")
+        self.assertEqual(len(st["right"]), 6, "오른쪽 뜻 6장")
+        # 판 시간 = 글자 수로 계산 (9 + 0.15 × 글자수, 12~24초)
+        want = max(12, min(24, round(9 + 0.15 * st["chars"] + 1e-9, 1)))
+        self.assertAlmostEqual(st["boardMs"] / 1000.0, want, places=1, msg="글자 수 맞춤 시간")
+        self.assertIn("6쌍", pg.eval_on_selector(".gtop .info", "el=>el.innerText"))
+        self.assertTrue(pg.eval_on_selector("#gmTime", "el=>el.innerText").replace(".", "").isdigit(), "0.1초 타이머")
+        # 정답 한 쌍
+        left = st["left"][0]
+        ri = [i for i, r in enumerate(st["right"]) if r["pair"] == left["pair"]][0]
+        pg.click('#gameRoot [data-mm="a"][data-mi="0"]')
         pg.wait_for_timeout(120)
-        pg.click('#gameRoot [data-card="%d"]' % m["i"])
-        pg.wait_for_timeout(350)
-        self.assertEqual(pg.eval_on_selector_all("#gameRoot .pcard.off", "e=>e.length"), 2, "짝이 맞으면 두 장이 사라짐")
+        self.assertEqual(pg.eval_on_selector_all("#gameRoot .mzl-line", "e=>e.length"), 0, "한 장만 고르면 선 없음")
+        pg.click('#gameRoot [data-mm="b"][data-mi="%d"]' % ri)
+        pg.wait_for_timeout(300)
+        self.assertEqual(pg.eval_on_selector_all("#gameRoot .mm.on", "e=>e.length"), 2, "맞힌 두 장 초록")
+        self.assertEqual(pg.eval_on_selector_all("#gameRoot .mzl-line", "e=>e.length"), 1, "초록 선 1줄")
+        self.assertEqual(int(pg.eval_on_selector("#gmScore", "el=>el.innerText")), 10, "짝 1쌍 = 10점")
         pg.screenshot(path=os.path.join(SCREENS, "test_game_match_phone.png"), full_page=True)
+        # 오답 — 빨간 흔들림 + 시간·점수 감점
+        st = pg.evaluate("document.getElementById('gameRoot').__st2")
+        li = [i for i, l in enumerate(st["left"]) if l["pair"] != left["pair"]][0]
+        bad_r = [i for i, r in enumerate(st["right"]) if r["pair"] != st["left"][li]["pair"]][0]
+        before = float(pg.eval_on_selector("#gmTime", "el=>el.innerText"))
+        pg.click('#gameRoot [data-mm="a"][data-mi="%d"]' % li)
+        pg.click('#gameRoot [data-mm="b"][data-mi="%d"]' % bad_r)
+        pg.wait_for_timeout(120)
+        self.assertEqual(pg.eval_on_selector_all("#gameRoot .mm.bad", "e=>e.length"), 2, "빨간 흔들림 2장")
+        self.assertLessEqual(float(pg.eval_on_selector("#gmTime", "el=>el.innerText")), before - 0.8, "시간 −1초")
+        self.assertLess(int(pg.eval_on_selector("#gmScore", "el=>el.innerText")), 10, "점수 −5")
+        pg.wait_for_timeout(420)
+        self.assertEqual(pg.eval_on_selector_all("#gameRoot .mm.on", "e=>e.length"), 2, "맞힌 짝은 그대로")
+
+    def test_game_match_next_board(self):
+        """6쌍을 다 이으면 다음 판이 깔리고, 새 판 시간도 그 판 글자 수로 다시 계산된다."""
+        pg = self.page()
+        self.open(pg, "#/game/match")
+        st = pg.evaluate("document.getElementById('gameRoot').__st2")
+        for l in st["left"]:
+            li = [i for i, x in enumerate(st["left"]) if x["pair"] == l["pair"]][0]
+            ri = [i for i, x in enumerate(st["right"]) if x["pair"] == l["pair"]][0]
+            pg.click('#gameRoot [data-mm="a"][data-mi="%d"]' % li)
+            pg.click('#gameRoot [data-mm="b"][data-mi="%d"]' % ri)
+            pg.wait_for_timeout(140)
+        pg.wait_for_timeout(1100)
+        st2 = pg.evaluate("document.getElementById('gameRoot').__st2")
+        self.assertEqual(st2["boards"], 1, "1판 완료")
+        self.assertEqual(st2["boardNo"], 2, "다음 판")
+        self.assertEqual(len(st2["left"]), 6, "새 판도 6쌍")
+        self.assertEqual(len(st2["links"]), 0, "선 초기화")
+        self.assertEqual({x["hanja"] for x in st2["left"]} & {x["hanja"] for x in st["left"]}, set(), "앞 판과 다른 한자어")
+        want = max(12, min(24, round(9 + 0.15 * st2["chars"] + 1e-9, 1)))
+        self.assertAlmostEqual(st2["boardMs"] / 1000.0, want, places=1, msg="새 판도 글자 수 맞춤 시간")
+        self.assertGreater(st2["score"], 20, "판 완성 보너스")
 
     def test_game_match_restart(self):
-        """6쌍을 모두 맞혀 결과 화면 → 다시 하기에서도 클릭이 한 번만 먹는지."""
+        """시간이 다 되면 결과 화면(끝낸 판 수) → 한 번 더에서 클릭이 한 번만 먹는지."""
         pg = self.page()
         self.open(pg, "#/game/match")
-        cards = pg.evaluate("document.getElementById('gameRoot').__cards.map(function(c,i){return {i:i,key:c.key,kind:c.kind}})")
-        for key in sorted({c["key"] for c in cards}):
-            w = [c for c in cards if c["kind"] == "w" and c["key"] == key][0]
-            m = [c for c in cards if c["kind"] == "m" and c["key"] == key][0]
-            pg.click('#gameRoot [data-card="%d"]' % w["i"])
-            pg.click('#gameRoot [data-card="%d"]' % m["i"])
-            pg.wait_for_timeout(220)
-        self.assertIn("초", pg.eval_on_selector("#gameRoot .gresult .big", "el=>el.innerText"), "결과 화면")
+        pg.evaluate("document.getElementById('gameRoot').__st2.leftMs = 260")   # 마감을 앞당겨 기다린다
+        pg.wait_for_timeout(900)
+        self.assertIn("판", pg.eval_on_selector("#gameRoot .gresult .big", "el=>el.innerText"), "결과 화면 = 끝낸 판 수")
         pg.click('[data-gact="again"]')
-        pg.wait_for_timeout(350)
-        self.assertEqual(pg.eval_on_selector_all("#gameRoot .pcard", "e=>e.length"), 12, "새 판 12장")
-        pg.click('#gameRoot [data-card="0"]')
+        pg.wait_for_timeout(400)
+        self.assertEqual(pg.eval_on_selector_all("#gameRoot .mm", "e=>e.length"), 12, "새 판 12장")
+        pg.click('#gameRoot [data-mm="a"][data-mi="0"]')
         pg.wait_for_timeout(200)
-        self.assertEqual(pg.eval_on_selector_all("#gameRoot .pcard.sel", "e=>e.length"), 1, "한 장만 선택")
+        self.assertEqual(pg.eval_on_selector_all("#gameRoot .mm.pick", "e=>e.length"), 1, "한 장만 선택")
 
     # ---------- 태블릿 가로 ----------
     def test_tablet_home(self):

@@ -444,12 +444,15 @@ p{margin:0}
 .gslot .gw.wrong{border-color:var(--no);background:var(--no-soft)}
 
 /* ---------- 게임 ---------- */
-.gamebox{padding-top:12px}
-.gtop{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+/* 2026-12-06 사용자 지시 — "아래위로 불필요한 게 많다. 꽉 찬 화면에 문제·단어만 심플하게"
+   → 게임 머리는 한 줄(정보·점수·시간), 여백을 줄여 6쌍 판이 폰 화면을 채운다. */
+.gamebox{padding-top:4px}
+.gtop{display:flex;align-items:center;gap:8px;margin-bottom:6px;min-width:0}
 .gtop .pill{background:var(--acc-soft);color:var(--acc-deep);padding:4px 11px;border-radius:999px;font-size:11.5px;font-weight:900}
-.gtop .sc{font-size:13px;font-weight:900;margin-left:auto}
-.gtop .tm{font-size:13px;font-weight:900;color:var(--no)}
-.arena{border-radius:20px;background:linear-gradient(170deg,#FFFDF8,#FBF1DE);border:1px solid var(--line);padding:14px 12px;box-shadow:var(--shadow-sm)}
+.gtop .sc{font-size:12.5px;font-weight:900;margin-left:auto;white-space:nowrap}
+.gtop .sc.info{margin-left:0;font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.gtop .tm{font-size:13.5px;font-weight:900;color:var(--no);font-variant-numeric:tabular-nums;white-space:nowrap}
+.arena{border-radius:18px;background:linear-gradient(170deg,#FFFDF8,#FBF1DE);border:1px solid var(--line);padding:9px 8px;box-shadow:var(--shadow-sm)}
 .target{text-align:center;padding:6px 0 10px}
 .target .lab{font-size:11.5px;font-weight:900;color:var(--muted);letter-spacing:.4px}
 .target .hz{font-family:var(--serif);font-size:26px;font-weight:900;margin-top:2px}
@@ -480,6 +483,54 @@ p{margin:0}
 .pcard.off{opacity:.25;pointer-events:none;border-style:dashed}
 .pcard.mate{border-color:var(--ok);background:var(--ok-soft)}
 .pcard.wrong{border-color:var(--no);background:var(--no-soft);animation:shake .3s}
+
+/* ---------- 🀄 한자어 한짝 · 6쌍 줄긋기 (2026-12-06) ----------
+   왼쪽 한자어 6장 ↔ 오른쪽 뜻 6장. 차례로 누르면 두 카드 사이에 초록 선(SVG)이 이어진다.
+   판마다 글자 수로 계산한 제한시간이 걸린 타임어택(기본 12~24초, 상한 30초). */
+.mzbar{height:6px;border-radius:999px;background:#F1E4CC;overflow:hidden;margin:0 0 7px}
+.mzbar i{display:block;height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,#E8B84B,#B5761F);transition:width .12s linear}
+.mzbar.hot i{background:linear-gradient(90deg,#F08AA8,#D43F63)}
+.gtop .tm.hot{animation:beat .7s ease-in-out infinite}
+@keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+.mzb{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:6px 22px;
+  min-height:calc(100vh - 190px);min-height:calc(100dvh - 190px)}
+.mzc{display:grid;grid-auto-rows:1fr;gap:7px;align-content:stretch;position:relative;z-index:2}
+.mzb .mm{
+  min-height:58px;border-radius:14px;background:#fff;border:2px solid var(--line);padding:5px 4px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;text-align:center;
+  font-family:inherit;color:var(--ink);transition:transform .08s ease,background .15s,border-color .15s;
+}
+.mzb .mm:active{transform:scale(.98)}
+.mzb .mm .wc{font-family:var(--serif);font-size:19px;line-height:1.15;letter-spacing:.3px}
+.mzb .mm .wm{font-size:10.5px;color:var(--muted);font-weight:800;line-height:1.2}
+.mzb .mm .wq{font-size:12.5px;font-weight:800;line-height:1.3;word-break:keep-all;color:var(--ink2)}
+.mzb .mm.pick{border-color:var(--acc);background:var(--acc-tint);box-shadow:0 0 0 3px rgba(140,90,30,.12)}
+.mzb .mm.on{border-color:var(--ok);background:var(--ok-soft);opacity:.95}
+.mzb .mm.on .wc,.mzb .mm.on .wq{color:var(--acc-deep)}
+.mzb .mm.hit{animation:pop .3s ease}
+.mzb .mm.bad{border-color:var(--no);background:var(--no-soft);animation:shake .34s}
+.mzb .mm:disabled{opacity:1}
+.mzb .mm.on:disabled{opacity:.95}
+.mzl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;overflow:visible}
+.mzl-line{stroke:var(--ok);stroke-width:3.2;stroke-linecap:round}
+.mzl-line.new{animation:mzdraw .36s ease-out}
+@keyframes mzdraw{0%{opacity:0;stroke-width:7}60%{opacity:1}100%{opacity:1;stroke-width:3.2}}
+.mzl-dot{fill:var(--ok);opacity:.9}
+.mzmsg{margin:7px 0 0;text-align:center;font-size:11.5px;font-weight:800;color:var(--muted);word-break:keep-all;min-height:16px}
+.mzmsg.big{font-size:13px;color:var(--acc-deep);background:var(--acc-tint);border-radius:11px;padding:7px 10px}
+@media (max-width:430px){
+  .mzb{gap:5px 16px;min-height:calc(100vh - 180px);min-height:calc(100dvh - 180px)}
+  .mzb .mm{min-height:48px;padding:4px 3px}
+  .mzb .mm .wc{font-size:17px}
+  .mzb .mm .wq{font-size:11.5px}
+  .gtop .sc.info{font-size:10.5px}
+}
+@media (min-width:760px){
+  .mzb{max-width:720px;margin:0 auto;min-height:calc(100vh - 200px);min-height:calc(100dvh - 200px);gap:8px 30px}
+  .mzb .mm .wc{font-size:22px}
+  .mzb .mm .wq{font-size:14px}
+  .mzmsg{font-size:12.5px}
+}
 .gresult{text-align:center;padding:14px}
 .gresult .big{font-size:34px;font-weight:900;color:var(--acc-deep);letter-spacing:-1px}
 .gresult p{font-size:13px;color:var(--ink2);margin-top:4px}

@@ -134,89 +134,248 @@
     return { stop: function () { clearInterval(timer); clearTimeout(nextTimer); } };
   }
 
-  /* ---------------- 한자어 짝짓기 ---------------- */
+  /* ---------------- 한자어 짝짓기 (2026-12-06 · 6쌍 줄긋기 다판 타임어택) ----------------
+     왼쪽 한자어 6장 ↔ 오른쪽 뜻 6장. 차례로 누르면 두 카드 사이에 실제 초록 선(SVG)이 이어진다.
+     · 판을 다 이으면 새 6쌍이 깔리고, 다음 판 시간은 그 6쌍의 글자 수로 새로 계산한다.
+       (기본 9초 + 글자당 0.15초, 12~24초 · 시계 상한 30초)
+     · 틀리면 빨간 흔들림 + 시간 1초·점수 5점 감점, 그 판은 계속(재시도 무제한).
+     · 시간이 다 되면 그 자리에서 끝난다(끝낸 판 수 = 기록). 예전 시간 제한 없는 스톱워치를
+       타임어택으로 바꿔 긴장감을 붙였다. */
+  var MATCH_PENALTY_SCORE = 5, MATCH_PENALTY_MS = 1000, MATCH_CLEAR_BONUS = 20, MATCH_PAIR_SCORE = 10;
+
   function match(root, opts) {
     opts = opts || {};
-    var n = opts.pairs || 6;
-    var items = C.matchPairs(Date.now() % 100000, n);
-    var cards = [];
-    items.forEach(function (it, i) {
-      cards.push({ key: i, kind: "w", main: it.hanja, sub: it.read, mean: it.mean, parts: it.parts });
-      cards.push({ key: i, kind: "m", main: it.mean, sub: "" });
-    });
-    cards = C.shuffle(cards);
-    var st = { sel: null, matched: 0, tries: 0, locked: false, t0: Date.now(), done: false };
-    var timer = null;
+    var per = Math.max(2, opts.pairs || (C.MATCH_TIME.perBoard || 6));
+    var deck = C.matchDeck(Date.now() % 100000);
+    var at = 0, prevKeys = {};
+    var st = {
+      left: [], right: [], links: [], linked: {}, sel: null,
+      hit: 0, misses: 0, boards: 0, combo: 0, maxCombo: 0, score: 0,
+      chars: 0, boardMs: 6000, leftMs: 6000, boardNo: 0,
+      locked: false, flash: null, done: false, msg: "왼쪽 한자어 → 오른쪽 뜻을 차례로 눌러요"
+    };
+    var tick = null, afterTimer = null;
+
+    function drawBoard(no) {
+      var picks = [], seen = {}, pass, k, w, key;
+      for (pass = 0; pass < 2 && picks.length < per; pass++) {
+        for (k = 0; k < deck.length && picks.length < per; k++) {
+          w = deck[(at + k) % deck.length];
+          key = w.hanja;
+          if (seen[key]) continue;
+          if (pass === 0 && prevKeys[key]) continue;
+          seen[key] = 1;
+          picks.push(w);
+        }
+      }
+      at = (at + per) % deck.length;
+      var keys = {};
+      picks.forEach(function (p) { keys[p.hanja] = 1; });
+      prevKeys = keys;
+      var b = C.matchBoard(picks);
+      var orderL = C.shuffle(picks.map(function (p, i) { return i; })), j;
+      var orderR = C.shuffle(picks.map(function (p, i) { return i; }));
+      for (var tries = 0; tries < 40 && orderR.length > 1; tries++) {
+        var same = 0;
+        for (j = 0; j < orderR.length; j++) if (orderR[j] === orderL[j]) same += 1;
+        if (!same) break;
+        orderR = C.shuffle(picks.map(function (p, i) { return i; }));
+      }
+      st.boardNo = (no || 0) + 1;
+      st.left = orderL.map(function (pi) {
+        return { pair: pi, hanja: picks[pi].hanja, read: picks[pi].read, mean: picks[pi].mean };
+      });
+      st.right = orderR.map(function (pi) {
+        return { pair: pi, mean: picks[pi].mean };
+      });
+      st.chars = b.chars;
+      st.boardMs = Math.round(Math.min(C.MATCH_TIME.cap, b.sec) * 1000);
+      st.leftMs = st.boardMs;
+      st.links = []; st.linked = {}; st.sel = null; st.locked = false; st.flash = null;
+      st.msg = "왼쪽 한자어 → 오른쪽 뜻을 차례로 눌러요";
+    }
+
+    function clockText() { return (Math.max(0, st.leftMs) / 1000).toFixed(1); }
+
+    function paintClock() {
+      var t = root.querySelector("#gmTime"), bar = root.querySelector("#gmBar"), wrap = root.querySelector("#gmWrap");
+      var ratio = Math.max(0, Math.min(1, st.leftMs / Math.max(1000, st.boardMs)));
+      if (t) { t.textContent = clockText(); t.className = "tm" + (ratio <= 0.35 ? " hot" : ""); }
+      if (bar) bar.style.width = (ratio * 100).toFixed(1) + "%";
+      if (wrap) wrap.className = "mzbar" + (ratio <= 0.35 ? " hot" : "");
+    }
+
+    function cardHtml(side, i) {
+      var it = (side === "a" ? st.left : st.right)[i];
+      var cls = "mm" + (side === "b" ? " ko" : "");
+      if (it && st.linked[it.pair]) cls += " on";
+      if (st.sel && st.sel.side === side && st.sel.i === i) cls += " pick";
+      if (st.flash) {
+        var slot = side === "a" ? st.flash.left : st.flash.right;
+        if (slot === i) cls += st.flash.ok ? " hit" : " bad";
+      }
+      var body = side === "a"
+        ? '<span class="wc">' + esc(it ? it.hanja : "") + '</span><span class="wm">' + esc(it ? it.read : "") + "</span>"
+        : '<span class="wq">' + esc(it ? it.mean : "") + "</span>";
+      return '<button class="' + cls + '" data-mm="' + side + '" data-mi="' + i + '"' +
+        ((st.locked || (it && st.linked[it.pair])) ? " disabled" : "") + ">" + body + "</button>";
+    }
 
     function paint() {
-      root.__cards = cards;
       root.__st2 = st;
-      var grid = cards.map(function (c, i) {
-        var cls = "pcard";
-        if (c.off) cls += " off";
-        if (st.sel === i) cls += " sel";
-        if (c.mate) cls += " mate";
-        var body = c.kind === "w"
-          ? '<span class="wc">' + esc(c.main) + '</span><span class="wm">' + esc(c.sub) + "</span>"
-          : '<span class="wm" style="font-size:12.5px;color:var(--ink2)">' + esc(c.main) + "</span>";
-        return '<button class="' + cls + '" data-card="' + i + '">' + body + "</button>";
-      }).join("");
-      root.innerHTML = '<div class="gtop"><span class="pill">🀄 한자어 짝짓기</span>' +
-        '<span class="sc">' + st.matched + " / " + n + "쌍</span>" +
-        '<span class="sc" style="margin-left:10px" id="gmTime">0:00</span></div>' +
-        '<div class="arena"><div class="pairs">' + grid + "</div>" +
-        '<p class="tiny muted center" style="margin-top:10px">한자어와 그 뜻을 차례로 눌러 짝을 지어 보세요.</p></div>';
+      var l = "", r = "", i;
+      for (i = 0; i < st.left.length; i++) l += cardHtml("a", i);
+      for (i = 0; i < st.right.length; i++) r += cardHtml("b", i);
+      root.innerHTML =
+        '<div class="gtop"><span class="sc info">' + st.boardNo + '판 · ' + st.left.length + '쌍 ' + st.chars + '자 → ' + (st.boardMs / 1000).toFixed(1) + '초</span>' +
+        '<span class="sc">점수 <b id="gmScore">' + st.score + '</b></span>' +
+        '<span class="tm" id="gmTime">' + clockText() + '</span></div>' +
+        '<div class="arena">' +
+        '<div class="mzbar" id="gmWrap"><i id="gmBar"></i></div>' +
+        '<div class="mzb" id="mzB"><svg class="mzl" aria-hidden="true"></svg>' +
+        '<div class="mzc">' + l + '</div><div class="mzc">' + r + '</div></div>' +
+        '<p class="mzmsg' + (st.flash ? " big" : "") + '">' + st.msg + '</p>' +
+        '</div>';
+      paintLines();
+      paintClock();
     }
-    function elapsed() {
-      var s = Math.floor((Date.now() - st.t0) / 1000);
-      return Math.floor(s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60);
-    }
-    function tap(i) {
-      if (st.locked || st.done || cards[i].off) return;
-      if (st.sel == null) { st.sel = i; paint(); return; }
-      if (st.sel === i) { st.sel = null; paint(); return; }
-      var a = cards[st.sel], b = cards[i];
-      st.tries++;
-      if (a.key === b.key && a.kind !== b.kind) {
-        a.off = true; b.off = true; a.mate = true; b.mate = true;
-        st.matched++; st.sel = null;
-        if (st.matched === n) { finish(); return; }
-        paint();
-      } else {
-        st.locked = true;
-        var sel = st.sel;
-        st.sel = null;
-        var els = root.querySelectorAll("[data-card]");
-        if (els[sel]) els[sel].classList.add("wrong");
-        if (els[i]) els[i].classList.add("wrong");
-        setTimeout(function () { st.locked = false; paint(); }, 430);
+
+    /* 초록 선 — 왼쪽 카드 오른쪽 끝 → 오른쪽 카드 왼쪽 끝. 배치를 못 읽으면 자리 순서로 */
+    function paintLines() {
+      var host = root.querySelector("#mzB");
+      if (!host) return 0;
+      var svg = host.querySelector(".mzl");
+      if (!svg) return 0;
+      var hb = host.getBoundingClientRect ? host.getBoundingClientRect() : null;
+      var w = (hb && hb.width) || host.offsetWidth || 0;
+      var h = (hb && hb.height) || host.offsetHeight || 0;
+      var out = "", n = 0;
+      for (var i = 0; i < st.links.length; i++) {
+        var lk = st.links[i];
+        var le = host.querySelector('[data-mm="a"][data-mi="' + lk.l + '"]');
+        var re = host.querySelector('[data-mm="b"][data-mi="' + lk.r + '"]');
+        if (!le || !re) continue;
+        var lb = le.getBoundingClientRect ? le.getBoundingClientRect() : null;
+        var rb = re.getBoundingClientRect ? re.getBoundingClientRect() : null;
+        var laid = !!(lb && rb && hb && w > 0 && (lb.right !== rb.right || lb.top !== rb.top || lb.left !== hb.left));
+        var x1, y1, x2, y2;
+        if (laid) {
+          x1 = lb.right - hb.left; y1 = lb.top + lb.height / 2 - hb.top;
+          x2 = rb.left - hb.left; y2 = rb.top + rb.height / 2 - hb.top;
+        } else {
+          x1 = w ? w * 0.30 : 60; x2 = w ? w * 0.36 : 74;
+          y1 = ((lk.l + 0.5) / Math.max(1, st.left.length)) * (h || 240);
+          y2 = ((lk.r + 0.5) / Math.max(1, st.right.length)) * (h || 240);
+        }
+        out += '<line class="mzl-line' + (i === st.links.length - 1 && st.flash && st.flash.ok ? " new" : "") + '"' +
+          ' x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '"' +
+          ' data-l="' + lk.l + '" data-r="' + lk.r + '" />';
+        out += '<circle class="mzl-dot" cx="' + x1.toFixed(1) + '" cy="' + y1.toFixed(1) + '" r="3.2" />' +
+          '<circle class="mzl-dot" cx="' + x2.toFixed(1) + '" cy="' + y2.toFixed(1) + '" r="3.2" />';
+        n += 1;
       }
+      svg.innerHTML = out;
+      return n;
     }
-    function finish() {
+
+    function tap(side, i) {
+      if (st.done || st.locked) return;
+      var it = (side === "a" ? st.left : st.right)[i];
+      if (!it || st.linked[it.pair]) return;
+      if (!st.sel) { st.sel = { side: side, i: i }; return paint(); }
+      if (st.sel.side === side) {
+        st.sel = (st.sel.i === i) ? null : { side: side, i: i };
+        return paint();
+      }
+      var first = st.sel;
+      var other = (first.side === "a" ? st.left : st.right)[first.i];
+      var l = first.side === "a" ? first.i : i;
+      var r = first.side === "b" ? first.i : i;
+      st.sel = null;
+      if (other && other.pair === it.pair) {
+        st.linked[it.pair] = 1;
+        st.hit += 1;
+        st.combo += 1;
+        if (st.combo > st.maxCombo) st.maxCombo = st.combo;
+        st.score += MATCH_PAIR_SCORE;
+        st.links.push({ l: l, r: r, pair: it.pair });
+        try { S.learn(it.hanja || other.hanja); } catch (e) { }
+        var done = Object.keys(st.linked).length >= st.left.length;
+        st.flash = { ok: true, left: l, right: r };
+        st.msg = done ? "✅ " + st.left.length + "쌍 완성!"
+          : (st.combo >= 2 ? "🔥 " + st.combo + "연속! " : "✅ 짝! ") + it.mean;
+        if (done) return clearBoard();
+        return paint();
+      }
+      /* 오답 — 빨간 흔들림 + 시간·점수 감점, 같은 판에서 다시 */
+      st.misses += 1;
+      st.combo = 0;
+      st.score = Math.max(0, st.score - MATCH_PENALTY_SCORE);
+      st.leftMs = Math.max(0, st.leftMs - MATCH_PENALTY_MS);
+      st.flash = { ok: false, left: l, right: r };
+      st.msg = "😣 짝이 아니에요 · 시간 −1초 · 점수 −" + MATCH_PENALTY_SCORE;
+      st.locked = true;
+      paint();
+      afterTimer = setTimeout(function () {
+        if (st.done) return;
+        st.locked = false; st.flash = null;
+        st.msg = "다시 골라 보세요";
+        paint();
+      }, 420);
+    }
+
+    function clearBoard() {
+      st.boards += 1;
+      st.score += MATCH_CLEAR_BONUS + (st.leftMs >= 0 ? Math.min(20, Math.round(st.leftMs / 1000)) : 0);
+      st.locked = true;
+      st.msg = "🎉 " + st.left.length + "쌍 완성 · +" + MATCH_CLEAR_BONUS + "점 · 다음 판 준비!";
+      paint();
+      afterTimer = setTimeout(function () {
+        if (st.done) return;
+        drawBoard(st.boardNo);
+        st.msg = "새 6쌍 · " + st.chars + "자 → " + (st.boardMs / 1000).toFixed(1) + "초";
+        paint();
+      }, 760);
+    }
+
+    function finish(reason) {
+      if (st.done) return;
       st.done = true;
-      clearInterval(timer);
-      var sec = Math.round((Date.now() - st.t0) / 1000);
-      root.innerHTML = '<div class="arena gresult"><div class="big">' + sec + "초</div>" +
-        "<p>" + n + "쌍을 " + st.tries + "번 만에 맞혔어요</p>" +
-        '<p class="tiny muted">짝을 지은 한자어는 오답 노트 없이 바로 기억에 남습니다.</p>' +
+      clearInterval(tick);
+      clearTimeout(afterTimer);
+      var body = "";
+      if (st.left.length) {
+        for (var i = 0; i < st.left.length; i++) if (!st.linked[st.left[i].pair]) body += st.left[i].hanja + " ";
+      }
+      root.innerHTML = '<div class="arena gresult"><div class="big">' + st.boards + "판</div>" +
+        "<p>" + st.hit + "쌍을 이었어요 · 점수 " + st.score + "점" + (st.misses ? " · 틀린 짝 " + st.misses + "번" : "") + "</p>" +
+        '<p class="tiny muted">' + (reason === "time"
+          ? "글자 수에 맞춘 제한시간이 다 됐어요. 판을 빨리 이을수록 다음 판 시간이 조금 더 붙습니다."
+          : "짝을 지은 한자어는 그 자리에서 기억에 남습니다.") + "</p>" +
         '<div class="row"><button class="btn primary" data-gact="again">한 번 더</button>' +
         '<button class="btn" data-gact="leave">그만하기</button></div></div>';
       if (opts.onFinish) opts.onFinish(st);
     }
+
     root.onclick = function (e) {
-      var c = e.target.closest("[data-card]");
-      if (c) { tap(Number(c.getAttribute("data-card"))); return; }
+      var c = e.target.closest("[data-mm]");
+      if (c) { tap(c.getAttribute("data-mm"), Number(c.getAttribute("data-mi"))); return; }
       var b = e.target.closest("[data-gact]");
       if (!b) return;
-      if (b.getAttribute("data-gact") === "again") { root.innerHTML = ""; match(root, opts); }
-      else if (b.getAttribute("data-gact") === "leave" && opts.onLeave) opts.onLeave();
+      var act = b.getAttribute("data-gact");
+      if (act === "again") { root.innerHTML = ""; if (opts.onRestart) opts.onRestart(); else match(root, opts); }
+      else if (act === "leave" && opts.onLeave) opts.onLeave();
     };
+
+    drawBoard(0);
     paint();
-    timer = setInterval(function () {
-      var t = root.querySelector("#gmTime");
-      if (t) t.textContent = elapsed();
-    }, 1000);
-    return { stop: function () { clearInterval(timer); } };
+    tick = setInterval(function () {
+      if (st.done) return;
+      st.leftMs = Math.max(0, st.leftMs - 50);
+      paintClock();
+      if (st.leftMs <= 0) finish("time");
+    }, 50);
+    return { stop: function () { clearInterval(tick); clearTimeout(afterTimer); st.done = true; } };
   }
 
   global.HanjaGames = { combo: combo, match: match };
