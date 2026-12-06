@@ -117,6 +117,25 @@ class UiTest(unittest.TestCase):
         pg.wait_for_timeout(250)
         self.assertGreater(pg.eval_on_selector_all(".charcard", "e=>e.length"), n8)
 
+    def test_grade_heads(self):
+        """2026-12-07 #34307 — '전체'로 볼 때 글자 판을 급수별 머리(8급 29자)로 나눠 준다."""
+        pg = self.page()
+        self.open(pg)
+        pg.click('[data-act="grade"][data-v="all"]')
+        pg.wait_for_timeout(250)
+        heads = pg.eval_on_selector_all(".graderow .badge", "e=>e.map(x=>x.textContent.trim())")
+        self.assertGreaterEqual(len(heads), 4, heads)
+        self.assertTrue(heads[0].startswith("8급") and "자" in heads[0], heads)
+        total = pg.eval_on_selector_all(".charcard", "e=>e.length")
+        summed = sum(int(h.replace("급", " ").split()[-1].replace("자", "")) for h in heads)
+        self.assertEqual(summed, total, "%s / %d자" % (heads, total))
+        # 급수 하나를 고르면 머리는 사라지고 그 급수 글자만 — 칩 한 번으로 좁혀진다
+        pg.click('[data-act="grade"][data-v="8"]')
+        pg.wait_for_timeout(250)
+        self.assertEqual(pg.eval_on_selector_all(".graderow", "e=>e.length"), 0)
+        self.assertLess(pg.eval_on_selector_all(".charcard", "e=>e.length"), total)
+        self.assertIn("41", pg.inner_text(".filterbar"))
+
     def test_mindmap_and_panel(self):
         pg = self.page()
         self.open(pg, "#/char/" + quote("木"))

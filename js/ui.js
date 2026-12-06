@@ -224,7 +224,13 @@
     var sum = C.summary();
     var story = C.stories()[new Date().getDate() % C.stories().length];
 
-    var gradeChips = '<button class="fchip' + (set.cap === "all" ? " on" : "") + '" data-act="grade" data-v="all">전체</button>' +
+    /* 🗂️ 급수 칩에 그 안의 글자 수를 붙인다 (2026-12-07 #34307 — 카테고리를 나누되 한눈에)
+       '전체 41 · 8급 25 · 7급 12 …' 처럼 보여 어디에 몇 자가 있는지 누르기 전에 안다. */
+    var baseKind = set.kind === "like" ? "basic" : set.kind;
+    function capCount(cap) { return C.list({ cap: cap, theme: set.theme, kind: baseKind }).length; }
+    /* 급수 칩은 '상한'이라 숫자를 붙이면 오해를 부른다(7급 36자 = 8급까지 합친 수).
+       숫자는 '전체'에만 붙이고, 급수별 글자 수는 글자 판의 급수 머리(8급 29자)가 알려 준다. */
+    var gradeChips = '<button class="fchip' + (set.cap === "all" ? " on" : "") + '" data-act="grade" data-v="all">전체<small>' + capCount("all") + "</small></button>" +
       C.data.grades.map(function (g) {
         return '<button class="fchip' + (String(set.cap) === String(g.g) ? " on" : "") + '" data-act="grade" data-v="' + g.g + '">' + g.label + "</button>";
       }).join("");
@@ -238,9 +244,19 @@
         return '<button class="tg' + (set.theme === t.id ? " on" : "") + '" data-act="theme" data-v="' + t.id + '">' + t.icon + " " + t.label + "</button>";
       }).join("");
 
+    /* 급수 머리 — '전체'로 볼 때 41자가 한 덩어리로 보이지 않게 급수별로 한 줄씩 나눈다 */
+    var curG = null;
     var cards = list.map(function (e) {
       var learned = S.isLearned(e.c);
-      return '<button class="charcard k-' + e.kind + '" data-act="char" data-c="' + e.c + '">' +
+      var head = "";
+      if (set.cap === "all" && (set.kind === "basic" || set.kind === "derived")) {
+        if (e.g !== curG) {
+          curG = e.g;
+          head = '<div class="graderow"><span class="badge">' + e.g + "급" + '<small>' +
+            list.filter(function (x) { return x.g === e.g; }).length + "자</small></span></div>";
+        }
+      }
+      return head + '<button class="charcard k-' + e.kind + '" data-act="char" data-c="' + e.c + '">' +
         '<span class="gg">' + e.g + "급</span>" +
         (learned ? '<span class="learned">✓</span>' : "") +
         '<div class="ch">' + e.c + "</div>" +
