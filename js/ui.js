@@ -345,7 +345,7 @@
       '<button class="gamecard" data-act="goto" data-go="#/game/match"><div class="ic">🀄</div><h4>한자어 한짝</h4><p>6쌍 줄 긋기 · 글자 수 맞춤</p></button>' +
       "</div>" +
 
-      '<div class="sec"><div><h3>복습</h3><p>틀린 글자는 1·3·7·15·30일 뒤 다시</p></div>' +
+      '<div class="sec"><div><h3>복습</h3><p>틀린 글자는 1·3·7·14일 뒤 다시</p></div>' +
       '<button class="link" data-act="goto" data-go="#/review">복습 노트 ›</button></div>' +
       (stats.due && !stats.startDone
         ? '<button class="card pad row" data-act="reviewstart" style="width:100%;gap:10px;text-align:left;margin-bottom:8px">' +
@@ -1006,7 +1006,7 @@
         : "") +
       reviewSettingsCard() +
       '<div class="sec"><div><h3>' + (st.startDone ? '오늘 누적오답 완료' : '오늘 다시 만날 글자') + '</h3><p>' +
-      (set.grade ? '학기 ' + esc(C.stageName(set.grade, set.semester)) + ' · ' : '') + '맞히면 3일 → 7일 → 15일 → 30일로 벌어져요</p></div>' +
+      (set.grade ? '학기 ' + esc(C.stageName(set.grade, set.semester)) + ' · ' : '') + '맞히면 3일 → 7일 → 14일로 벌어져요 · 네 번 통과하면 졸업</p></div>' +
       (st.due && !st.startDone ? '<button class="link" data-act="reviewstart">지금 복습 시작 ›</button>' : '') + '</div>' +
       '<div class="chars">' + dueHTML + "</div>" +
       (wrong.length ? '<div class="sec"><div><h3>틀린 글자</h3><p>많이 틀린 순서</p></div></div><div class="chars">' +
@@ -1023,12 +1023,14 @@
      시작: 퀴즈(②③④)를 열 때 그날 처음이면 복습 예정 글자를 먼저. (하루 한 번)
      마무리: 조합식·한자어·문맥 결과로 가기 전에 그날 틀린 글자를 한 번 더. (하루 한 번)
      두 화면은 해시 라우트를 바꾸지 않고 그 자리에 그려서, 끝나면 render()로 원래 화면을 다시 그린다. */
-  var REVIEW_MAX_START = 20;
-  var REVIEW_MAX_FINAL = 10;
+  /* 2026-12-07 #34370 — 시작 누적오답도 마무리 오답 테스트도 **개수 제한 없이** 전부 낸다 */
+  var REVIEW_MAX_START = 0;      /* 0 = 무제한 */
+  var REVIEW_MAX_FINAL = 0;
 
   function startReviewScreen(kind, after) {
     var src = kind === "final" ? S.todayWrongs() : S.dueList();
-    var list = src.slice(0, kind === "final" ? REVIEW_MAX_FINAL : REVIEW_MAX_START);
+    var cap = kind === "final" ? REVIEW_MAX_FINAL : REVIEW_MAX_START;
+    var list = cap > 0 ? src.slice(0, cap) : src.slice();
     if (!list.length) {
       toast(kind === "final" ? "오늘 틀린 글자가 없어요." : "오늘 복습할 누적 오답이 없어요.");
       return false;
@@ -1093,8 +1095,8 @@
       '<p class="small muted" style="margin:0 0 10px;line-height:1.55">' + sub + '</p>' +
       '<div class="rlist">' + rows + more + '</div>' +
       '<p class="tiny muted" style="margin-top:10px;line-height:1.55">' +
-      (isStart ? "맞히면 다음 복습일이 3일 → 7일 → 15일 → 30일로 벌어지고, 틀리면 1일 단계에서 다시 시작해요."
-        : "여기서 틀린 글자는 오답 노트에서 1일 단계로 돌아가 내일부터 다시 만나요.") + '</p>' +
+      (isStart ? "맞히면 다음 복습일이 3일 → 7일 → 14일로 벌어지고, 1·3·7·14일 네 번을 통과하면 졸업해요. 틀리면 그다음 주에 한 번 더 봐요."
+        : "틀린 글자는 이 자리에서 원래 문제로 다시 내서 다 맞을 때까지 이어져요.") + '</p>' +
       '</div>' +
       '<div class="row" style="flex-direction:column;gap:8px">' +
       '<button class="btn primary lg grow" data-act="reviewbegin" style="width:100%">' + (isStart ? "누적 오답 복습 시작" : "마무리 테스트 시작") + ' ›</button>' +
@@ -1154,7 +1156,7 @@
     app.innerHTML = topbar(r.kind === "final" ? "🎯 마무리 결과" : "🔁 복습 결과", { back: false }) +
       '<div class="shell quizbox"><div class="arena gresult">' +
       '<div class="big">' + r.right + " / " + r.total + "</div>" +
-      "<p>" + (pct === 100 ? "전부 맞혔어요!" : "틀린 글자는 내일부터 다시 만나요.") + "</p>" +
+      "<p>" + (pct === 100 ? "전부 맞혔어요!" : "틀린 글자는 다음 주(+7일)에 한 번 더 봐요.") + "</p>" +
       '<p class="tiny muted">다시 볼 글자: ' + esc(wrong) + "</p>" +
       '<div class="row"><button class="btn primary" data-act="reviewdone">확인</button></div></div></div>';
     window.scrollTo(0, 0);
@@ -1165,7 +1167,28 @@
     if (!r) return;
     clearQuizAuto();
     r.i++;
-    if (r.i >= r.total) { r.phase = "done"; renderReviewResult(); return; }
+    if (r.i >= r.total) {
+      /* 2026-12-07 #34370 — 마무리 오답 테스트는 다 맞을 때까지. 틀린 글자는 원래 문제로 다시 낸다(쌍둥이 없음) */
+      if (r.kind === "final" && r.wrong.length) {
+        var again = [];
+        r.wrong.forEach(function (c) {
+          var found = null;
+          r.chars.forEach(function (x) { if (!found && x.c === c) found = x; });
+          again.push(found || { c: c, n: 1, level: 0 });
+        });
+        r.round = (r.round || 1) + 1;
+        r.chars = again;
+        r.total = again.length;
+        r.i = 0;
+        r.right = 0;
+        r.wrong = [];
+        r.q = null;
+        toast("틀린 " + again.length + "글자를 다시 봅니다 · 다 맞을 때까지 이어져요");
+        renderReviewQuiz();
+        return;
+      }
+      r.phase = "done"; renderReviewResult(); return;
+    }
     reviewQuestionNow();
     renderReviewQuiz();
   }
@@ -1280,10 +1303,11 @@
         var rch = rr.q.char;
         if (rok) {
           rr.right++;
-          if (rr.kind === "start") S.record(rch, true);   /* 맞히면 망각곁선 다음 단계 */
+          if (rr.kind === "start") S.record(rch, true);   /* 맞히면 1·3·7·14 다음 단계 */
         } else {
           rr.wrong.push(rch);
-          S.record(rch, false);                           /* 마무리에서도 틀리면 1일 단계로 */
+          /* 누적오답(복습)에서 틀림 — 그 회차는 통과로 치지 않고 다음 주(+7일)에 한 번 더 */
+          S.record(rch, false, { review: true });
         }
         renderReviewQuiz();
         var ridx = rr.i;
