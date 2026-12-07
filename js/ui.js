@@ -433,8 +433,7 @@
   function gradeBar() {
     var s = S.settings(), o = taxOpts({ show2: true, cap: "all" });
     var n = TAX.gradeCount(o);
-    var total = 0, g;
-    for (g in n) if (Number(g) >= 3) total += n[g];
+    var total = TAX.list(taxOpts({ cap: "all" })).length;   /* 2급을 만들면 전체에도 들어간다 */
     var html = '<button class="fchip' + (s.cap === "all" || s.cap == null ? " on" : "") + '" data-act="grade" data-v="all">전체<small>' + total + "</small></button>";
     [8, 7, 6, 5, 4, 3].forEach(function (k) {
       html += '<button class="fchip' + (String(s.cap) === String(k) ? " on" : "") + '" data-act="grade" data-v="' + k + '">' + k + "급" +
@@ -715,7 +714,7 @@
       /* 설명이 없는 옛 자료 단어는 낱자 뜻을 이어 붙여 특징을 만든다 */
       var known = TAX.parts(w[0]).filter(function (p) { return p.hun; });
       if (known.length >= 2) {
-        note = known.map(function (p) { return "‘" + p.hun + "’"; }).join(" + ") + " → " + w[2] + "라는 뜻이에요.";
+        note = known.map(function (p) { return p.c + "(" + p.hun + ")"; }).join(" + ") + " → " + w[2] + "라는 뜻이에요.";
       }
     }
     return '<div class="wdetail" id="wdetail">' +

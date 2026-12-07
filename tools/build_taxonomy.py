@@ -58,6 +58,8 @@ WORD_READ = {
 }
 
 # 검수에서도 남은 다중 음·틀린 표기 손질
+FIX_WORD = {"陶醉": "陶醉"}
+
 BAD_WORDS = {"頁數", "金頁", "落頁", "床臺", "野狼", "焚掠", "六甲", "六根", "六方", "六個",
              "夕食", "夕飯", "今夕", "前夕", "夕刊", "廟宇", "屋宇", "宇內"}
 
@@ -153,7 +155,7 @@ def main():
         for w in ws:
             if not isinstance(w, (list, tuple)) or len(w) < 3:
                 continue
-            h, mean = str(w[0]).strip(), str(w[2] if isinstance(w, (list, tuple)) and len(w) > 2 else "").strip()
+            h, mean = FIX_WORD.get(str(w[0]).strip(), str(w[0]).strip()), str(w[2] if isinstance(w, (list, tuple)) and len(w) > 2 else "").strip()
             note = str(w[3]).strip() if len(w) > 3 else ""
             if not h or not mean or h in got or h in BAD_WORDS:
                 continue
