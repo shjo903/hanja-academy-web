@@ -94,7 +94,7 @@ class UiTest(unittest.TestCase):
     # ---------- 기본 렌더링 ----------
     def test_home_phone(self):
         pg = self.page()
-        self.open(pg)
+        self.open(pg, "#/learn")
         self.assertEqual(self.errors, [])
         self.assertIn("한자끝판왕", pg.title())
         h = pg.eval_on_selector(".top", "el=>Math.round(el.getBoundingClientRect().height)")
@@ -106,12 +106,12 @@ class UiTest(unittest.TestCase):
 
     def test_grade_filter_ui(self):
         pg = self.page()
-        self.open(pg)
+        self.open(pg, "#/learn")
         n8 = pg.evaluate("HanjaCore.list({cap:8, kind:HanjaStore.settings().kind, theme:HanjaStore.settings().theme}).length")
         pg.click('[data-act="grade"][data-v="8"]')
         pg.wait_for_timeout(250)
         self.assertEqual(pg.eval_on_selector_all(".charcard", "e=>e.length"), n8)
-        self.assertIn("8급", pg.eval_on_selector(".top .chipgrade", "el=>el.innerText"))
+        self.assertIn("8급", pg.eval_on_selector(".filterbar .fchip.on", "el=>el.innerText"))
         # 급수를 넓히면 글자가 늘어난다
         pg.click('[data-act="grade"][data-v="all"]')
         pg.wait_for_timeout(250)
@@ -120,7 +120,7 @@ class UiTest(unittest.TestCase):
     def test_grade_heads(self):
         """2026-12-07 #34307 — '전체'로 볼 때 글자 판을 급수별 머리(8급 29자)로 나눠 준다."""
         pg = self.page()
-        self.open(pg)
+        self.open(pg, "#/learn")
         pg.click('[data-act="grade"][data-v="all"]')
         pg.wait_for_timeout(250)
         heads = pg.eval_on_selector_all(".graderow .badge", "e=>e.map(x=>x.textContent.trim())")
@@ -395,7 +395,7 @@ class UiTest(unittest.TestCase):
 
     def test_sound_track(self):
         pg = self.page()
-        self.open(pg)
+        self.open(pg, "#/learn")
         pg.click('[data-act="kind"][data-v="sound"]')
         pg.wait_for_timeout(300)
         first = pg.eval_on_selector(".charcard .ch", "el=>el.innerText")
@@ -726,8 +726,8 @@ class UiTest(unittest.TestCase):
         self.assertLessEqual(box["dRight"], box["pRight"] + 1, "그림이 패널 밖으로 나가지 않음")
         self.assertGreaterEqual(box["dW"], 50, "그림이 보이는 크기")
         pg.screenshot(path=os.path.join(SCREENS, "test_char_simple_phone.png"), full_page=True)
-        # ② 조합식 진입점은 홈의 5단계 루프에 남아 있다
-        self.open(pg)
+        # ② 조합식 진입점은 홈(5단계 루프)에 남아 있다
+        self.open(pg, "#/learn")
         self.assertGreaterEqual(pg.eval_on_selector_all('[data-go="#/quiz/combo"]', "e=>e.length"), 1, "홈 5단계 루프에 ② 조합식이 있다")
 
     def test_branch_panel_single(self):
@@ -1157,7 +1157,7 @@ class UiTest(unittest.TestCase):
     # ---------- 태블릿 가로 ----------
     def test_tablet_home(self):
         pg = self.page(1180, 820)
-        self.open(pg)
+        self.open(pg, "#/learn")
         self.assertEqual(self.errors, [])
         boxes = pg.eval_on_selector_all(".charcard", "els=>els.map(e=>{var r=e.getBoundingClientRect();return {x:Math.round(r.x),y:Math.round(r.y)}})")
         first_row = [b for b in boxes if b["y"] == boxes[0]["y"]]
@@ -1186,7 +1186,7 @@ class UiTest(unittest.TestCase):
     # ---------- 사전: 비슷한 글자 · 헷갈리는 말 · 소리글자 · 주제 묶음 (2026-12-06) ----------
     def test_dict_home_tab(self):
         pg = self.page()
-        self.open(pg)
+        self.open(pg, "#/learn")
         pg.click('[data-act="kind"][data-v="like"]')
         pg.wait_for_timeout(300)
         self.assertEqual(self.errors, [])

@@ -16,9 +16,9 @@ sys.path.insert(0, APP)
 
 if __name__ == "__main__":
     suite = unittest.TestLoader()
-    mods = ["test_data", "test_core", "test_daily_review"]
+    mods = ["test_data", "test_core", "test_taxonomy", "test_daily_review"]
     if "--no-ui" not in sys.argv:
-        mods.append("test_ui")
+        mods += ["test_ui", "test_taxonomy_ui"]
     total = unittest.TestSuite()
     for m in mods:
         total.addTests(suite.loadTestsFromName(m))

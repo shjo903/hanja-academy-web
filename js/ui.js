@@ -70,16 +70,16 @@
   function gradeChip() {
     return '<span class="chipgrade" data-act="gradecycle" title="누르면 급수 상한이 바뀝니다">📚 ' + esc(capLabel()) + "</span>";
   }
+  /* 머리는 두 단추만 남긴다(2026-12-08 원장님 "피클처럼 심플하게") —
+     왼쪽 두 줄 `=` 서랍(트랙·급수·학습 도구·글꼴·원장님 설정), 오른쪽 `✋` 손바닥(선생님 호출). */
   function topbar(title, opts) {
     opts = opts || {};
     return '<header class="top">' +
-      (opts.back ? '<button class="back" data-act="back" aria-label="뒤로">‹</button>' : '<span class="mark">漢</span>') +
-      '<div class="brand">' +
-      (opts.back ? '<span class="mark">漢</span>' : "") +
-      '<span class="unit">' + esc(title) + "</span></div>" +
+      '<button class="dbtn" data-act="drawer" aria-label="메뉴 열기" title="메뉴"><i></i><i></i></button>' +
+      (opts.back ? '<button class="back" data-act="back" aria-label="뒤로">‹</button>' : "") +
+      '<div class="brand"><span class="unit">' + esc(title) + "</span></div>" +
       '<span class="spacer"></span>' +
-      gradeChip() +
-      (opts.back ? '<button class="back" data-act="home" aria-label="홈">⌂</button>' : "") +
+      '<button class="hbtn" data-act="hand" aria-label="선생님 호출" title="선생님 호출">✋</button>' +
       "</header>";
   }
   function partsHTML(word) {
@@ -117,11 +117,42 @@
     } catch (e) { }
     return null;
   }
+  /* 카톡·네이버 인앱 브라우저는 speechSynthesis 가 막혀 있다(2026-12-08 원장님 스크린샷).
+     → 인앱이거나 음성 합성이 없으면 Vercel `/api/tts` 프록시로 만든 MP3 를 <audio> 로 재생하고,
+       그마저 막히면 바깥 브라우저로 여는 방법을 알려 준다. */
+  function isInApp() {
+    var ua = (navigator && navigator.userAgent) || "";
+    return /KAKAOTALK|NAVER|FBAN|FBAV|Instagram|Line\//i.test(ua);
+  }
+  function ttsUrl(text, lang) {
+    return "api/tts?lang=" + encodeURIComponent(lang || "ko-KR") + "&text=" + encodeURIComponent(String(text).slice(0, 120));
+  }
+  var audioEl = null;
+  function audioSpeak(lang, text, btn) {
+    if (!text) return false;
+    try {
+      if (!audioEl) audioEl = new Audio();
+      audioEl.pause();
+      audioEl.src = ttsUrl(text, lang);
+      SPEECH_LOG.push({ lang: lang, text: text, via: "audio" });
+      window.__hanjaSpeak = SPEECH_LOG;
+      if (btn) { btn.classList.add("on"); setTimeout(function () { btn.classList.remove("on"); }, 2200); }
+      var pr = audioEl.play();
+      if (pr && pr.catch) pr.catch(function () {
+        if (btn) btn.classList.remove("on");
+        toast("소리가 막혔어요. 오른쪽 위 ⋯ 에서 '브라우저로 열기'를 눌러 주세요", "no");
+      });
+      return true;
+    } catch (e) {
+      toast("소리가 막혔어요. 오른쪽 위 ⋯ 에서 '브라우저로 열기'를 눌러 주세요", "no");
+      return false;
+    }
+  }
   function speak(lang, text, btn) {
     if (!text) return false;
     var syn = window.speechSynthesis;
     var Utt = window.SpeechSynthesisUtterance;
-    if (!syn || typeof Utt !== "function") { toast("이 브라우저에서는 소리를 낼 수 없어요"); return false; }
+    if (!syn || typeof Utt !== "function" || isInApp()) return audioSpeak(lang, text, btn);
     try { syn.cancel(); } catch (e) { }            // 앞 발음이 겹치지 않게 끊고 새로 읽는다
     var u = new Utt(text);
     u.lang = lang;
@@ -141,7 +172,8 @@
       btn._spk = setTimeout(clear, 1700);          // onend 가 오지 않는 기기 대비
     }
     u.onend = clear;
-    u.onerror = clear;
+    /* 음성 합성이 실패하면(음성 엔진 없음·인앱 차단) MP3 폴백으로 넘어간다 */
+    u.onerror = function () { clear(); audioSpeak(lang, text, btn); };
     syn.speak(u);
     return true;
   }
@@ -205,8 +237,15 @@
   function wordToggleHTML() {
     return '<button class="link small wtoggle" data-act="wordall">' + (ui.wordAll ? "모두 가리기" : "모두 보기") + "</button>";
   }
+  /* 글꼴 — 기본은 명조(붓글씨) HanjaBrush, 서랍에서 고딕으로 바꾸면 body.gothic */
+  function applyFont() {
+    try {
+      document.body.classList.toggle("gothic", (S.settings().font || "serif") === "gothic");
+    } catch (e) { }
+  }
   function render(opts) {
     var y = window.scrollY;
+    applyFont();
     route();
     if (opts && opts.keepScroll) window.scrollTo(0, y);
   }
@@ -214,8 +253,8 @@
   /* 다음 문제·다음 카드로 넘어갈 때는 항상 맨 위부터 (2026-12-06 #33898) */
   function nextView() { window.scrollTo(0, 0); render(); }
 
-  /* ---------- 홈 ---------- */
-  function viewHome() {
+  /* ---------- 옛 5단계 홈(학습 루프 화면) — 2026-12-08 부터 `#/learn` ---------- */
+  function viewLearn() {
     var set = S.settings(), stats = S.stats();
     var list = C.list({ cap: set.cap, theme: set.theme, kind: set.kind === "like" ? "basic" : set.kind });
     var next = null;
@@ -375,6 +414,318 @@
       '<div class="foot"><span>기본자 ' + sum.basics + " · 파생 " + sum.derived + " · 한자어 " + sum.words + " · 소리지도 " + sum.maps + " · 급수는 시범용 추정값</span>" +
       '<button class="link" data-act="reset">기록 지우기</button></div>' +
       "</div>";
+  }
+
+  /* ================= 3대 분류 홈 (2026-12-08 전면 개편) =================
+     자연·인간·생활 → 31주제 → 1 기본/2 확장. 급수는 숨기지 않고 연하게,
+     2급만 단추를 눌렀을 때 생기며, 원장님이 핀을 꽂은 2급 글자는 늘 보인다. */
+  var TAX = window.HanjaTax;
+
+  function taxOpts(extra) {
+    var s = S.settings();
+    var o = {
+      group: s.group || "nature", track: s.track || "deep", sub: s.sub || "all",
+      cap: s.cap, show2: !!s.show2, pins: s.pins || {}, theme: "all"
+    };
+    if (extra) for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) o[k] = extra[k];
+    return o;
+  }
+  function gradeBar() {
+    var s = S.settings(), o = taxOpts({ show2: true, cap: "all" });
+    var n = TAX.gradeCount(o);
+    var total = 0, g;
+    for (g in n) if (Number(g) >= 3) total += n[g];
+    var html = '<button class="fchip' + (s.cap === "all" || s.cap == null ? " on" : "") + '" data-act="grade" data-v="all">전체<small>' + total + "</small></button>";
+    [8, 7, 6, 5, 4, 3].forEach(function (k) {
+      html += '<button class="fchip' + (String(s.cap) === String(k) ? " on" : "") + '" data-act="grade" data-v="' + k + '">' + k + "급" +
+        (n[k] ? "<small>" + n[k] + "</small>" : "") + "</button>";
+    });
+    html += '<button class="fchip two' + (s.show2 ? " on" : "") + '" data-act="show2" title="2급 글자는 누를 때만 나타납니다">2급' +
+      (s.show2 ? "<small>" + (n[2] || 0) + "</small>" : "<small>＋</small>") + "</button>";
+    return '<div class="fbar" role="group" aria-label="급수"><span class="flab">급수</span>' + html + "</div>";
+  }
+  function groupTabs() {
+    var s = S.settings();
+    return '<div class="gbar" role="tablist" aria-label="대분류">' + TAX.groups().map(function (g) {
+      var o = taxOpts({ group: g.id, cap: "all" });
+      var n = TAX.list(o).length;
+      return '<button class="gt' + ((s.group || "nature") === g.id ? " on" : "") + '" data-act="group" data-v="' + g.id + '">' +
+        '<span class="gi">' + g.icon + "</span>" + esc(g.label) + "<small>" + n + "</small></button>";
+    }).join("") + "</div>";
+  }
+  function subTabs() {
+    var s = S.settings(), cur = s.sub || "all";
+    var base = taxOpts({ cap: "all" });
+    var n1 = TAX.list(Object.assign({}, base, { sub: 1 })).length;
+    var n2 = TAX.list(Object.assign({}, base, { sub: 2 })).length;
+    return '<div class="sbar" role="group" aria-label="소분류">' +
+      [["1", "1 기본", n1], ["2", "2 확장", n2], ["all", "전체", n1 + n2]].map(function (t) {
+        return '<button class="st' + (String(cur) === t[0] ? " on" : "") + '" data-act="sub" data-v="' + t[0] + '">' + t[1] + "<small>" + t[2] + "</small></button>";
+      }).join("") + "</div>";
+  }
+  function trackSwitch() {
+    var s = S.settings(), cur = s.track || "deep";
+    return '<div class="tbar" role="tablist" aria-label="학습 트랙">' +
+      '<button class="tb' + (cur === "kid" ? " on" : "") + '" data-act="track" data-v="kid"><b>🧸 초등 입문</b><span>그림으로 만나는 기본 글자</span></button>' +
+      '<button class="tb' + (cur === "deep" ? " on" : "") + '" data-act="track" data-v="deep"><b>📚 심화</b><span>주제별 3급까지 · 한자어까지</span></button>' +
+      "</div>";
+  }
+  function hzCard(r) {
+    var two = TAX.is2(r), on = TAX.bright(r, taxOpts());
+    return '<button class="hz' + (on ? "" : " dim") + (two ? " two" : "") + '" data-act="char" data-c="' + r.c +
+      '" data-g="' + r.g + '" data-s="' + r.s + '" data-th="' + r.th + '" title="' + esc(r.h + " " + r.e) + '">' +
+      '<span class="hc">' + r.c + "</span>" +
+      '<span class="hn">' + esc(r.h + " " + r.e) + "</span>" +
+      '<span class="hg">' + (two ? "2" : r.g) + '</span>' +
+      ((S.settings().pins || {})[r.c] ? '<span class="pin" title="원장님 항상 노출">📌</span>' : "") +
+      "</button>";
+  }
+  function themeSections(opts, cardFn) {
+    var secs = TAX.sections(opts);
+    if (!secs.length) return '<div class="empty">이 주제에는 아직 글자가 없어요.</div>';
+    return secs.map(function (sc) {
+      var t = sc.theme;
+      var n1 = sc.chars.filter(function (r) { return r.s === 1; }).length;
+      return '<section class="thsec" data-theme="' + t.id + '">' +
+        '<div class="thhead"><span class="thi">' + (t.icon || "") + '</span><b>' + esc(t.label) + "</b>" +
+        '<span class="thn">' + sc.chars.length + "자</span>" +
+        '<em>기본 ' + n1 + " · 확장 " + (sc.chars.length - n1) + "</em></div>" +
+        '<div class="hzgrid">' + sc.chars.map(cardFn).join("") + "</div></section>";
+    }).join("");
+  }
+  /* 달력 순서 日·月·火·水·木·金·土 → 山·川·雨 — 자연 맨 위에 한 줄로 (2026-12-08 정렬 지시) */
+  function calendarStrip() {
+    var order = ["日", "月", "火", "水", "木", "金", "土", "山", "川", "雨"];
+    var rows = order.map(function (c) { return TAX.entry(c); }).filter(Boolean);
+    if (!rows.length) return "";
+    return '<div class="calrow" aria-label="달력 순서 기본 글자">' +
+      '<span class="callab">달력 순서</span>' +
+      rows.map(function (r) {
+        return '<button class="calc" data-act="char" data-c="' + r.c + '" title="' + esc(r.h + " " + r.e) + '">' +
+          '<b>' + r.c + '</b><i>' + esc(r.h + " " + r.e) + "</i></button>";
+      }).join("") + "</div>";
+  }
+  function viewDeep() {
+    var opts = taxOpts({ cap: S.settings().cap });
+    var n = TAX.list(taxOpts({ cap: "all" })).length;
+    app.innerHTML = topbar("한자끝판왕") +
+      '<div class="shell taxhome">' +
+      trackSwitch() +
+      '<div class="taxhow">한자를 쓰는 게 아니라 <b>한자어를 읽는 힘</b> — 우리말의 60~70%가 한자어예요.</div>' +
+      groupTabs() + subTabs() + gradeBar() +
+      '<div class="taxmeta"><span>글자 <b>' + n + "자</b></span><span>2급은 <b>2급</b> 단추를 누를 때만</span></div>" +
+      ((S.settings().group || "nature") === "nature" ? calendarStrip() : "") +
+      '<div id="taxSections">' + themeSections(opts, hzCard) + "</div>" +
+      '<div class="foot"><button class="link" data-act="goto" data-go="#/learn">5단계 학습 루프 ›</button>' +
+      '<button class="link" data-act="reset">기록 지우기</button></div>' +
+      "</div>";
+  }
+  /* 초등 그림 카드 — 선화 자원 그림에 글자별 색을 입힌다(바탕도 같은 색의 옅은 판) */
+  var KIDCOL = {
+    "日": "#E8973A", "月": "#7FA8CE", "夕": "#E08A4A", "靑": "#4E9AC0", "一": "#B08A5A", "二": "#B08A5A",
+    "三": "#B08A5A", "火": "#DE6242", "水": "#4C9CCB", "川": "#4C9CCB", "木": "#4E9A5B", "竹": "#4E9A5B",
+    "艹": "#4E9A5B", "小": "#B08A5A", "金": "#C9A02E", "石": "#8E959C", "土": "#A9793F", "山": "#8C7A55",
+    "雨": "#5B8FB8", "犬": "#A9793F", "牛": "#9A7B5C", "羊": "#9A8B7A", "馬": "#8A5A33", "鳥": "#6A8FA8",
+    "羽": "#6A8FA8", "魚": "#4C9CCB", "虫": "#6FA05A", "人": "#B98A5E", "大": "#B98A5E", "子": "#DE9A5A",
+    "女": "#D07A9A", "母": "#D07A9A", "長": "#B08A5A", "耳": "#B98A5E", "目": "#7A5E4A", "見": "#7A5E4A",
+    "口": "#C97B6B", "言": "#6B8F9E", "手": "#B98A5E", "足": "#B98A5E", "肉": "#C97B6B", "心": "#D4636E",
+    "宀": "#A9793F", "門": "#8A5A33", "田": "#8FA86A", "力": "#A05A3C", "米": "#D9B26A", "酉": "#8C7BA0",
+    "行": "#8A7A6A", "車": "#7A6A5A", "刀": "#8A8F96", "鬼": "#7B6FA0", "王": "#C99A2E"
+  };
+  function viewKid() {
+    var opts = taxOpts({ track: "kid", cap: "all", sub: "all" });
+    var n = TAX.list(opts).length;
+    app.innerHTML = topbar("한자끝판왕") +
+      '<div class="shell kidhome">' +
+      trackSwitch() +
+      '<div class="kidlead"><b>그림을 보고 글자를 만나요</b><span>해·달·나무처럼 모양이 남아 있는 글자부터</span></div>' +
+      groupTabs() +
+      '<div class="taxmeta"><span>그림 글자 <b>' + n + "자</b></span><span>누르면 뜻과 한자어가 열려요</span></div>" +
+      themeSections(opts, function (r) {
+        var sci = (window.hanjaScene && window.hanjaScene(r.c, 96)) || "";
+        if (!sci && r.p && window.renderPicto) {
+          var col = KIDCOL[r.c] || "#B98A5E";
+          sci = '<span class="picoring" style="color:' + col + ';background:' + col + '1F">' +
+            window.renderPicto(r.p, 74) + "</span>";
+        }
+        return '<button class="kz" data-act="char" data-c="' + r.c + '" data-th="' + r.th + '" title="' + esc(r.h + " " + r.e) + '">' +
+          '<span class="kpic">' + sci + "</span>" +
+          '<span class="kch">' + r.c + "</span>" +
+          '<span class="khe">' + esc(r.h + " " + r.e) + "</span></button>";
+      }) +
+      '<div class="foot"><button class="link" data-act="goto" data-go="#/learn">5단계 학습 루프 ›</button></div>' +
+      "</div>";
+  }
+  function viewHome() {
+    return (S.settings().track === "kid") ? viewKid() : viewDeep();
+  }
+
+  /* ---------- 서랍(`=`) · 손바닥(✋) ---------- */
+  function drawerHTML() {
+    var s = S.settings();
+    var caps = [["all", "전체"], [8, "8급"], [7, "7급"], [6, "6급"], [5, "5급"], [4, "4급"], [3, "3급"]];
+    return '<div class="dhead"><b>한자끝판왕</b><button class="dclose" data-act="dclose" aria-label="닫기">✕</button></div>' +
+      '<div class="dsec"><h4>학습 트랙</h4><div class="drow">' +
+      '<button class="dbtn2' + ((s.track || "deep") === "kid" ? " on" : "") + '" data-act="track" data-v="kid">🧸 초등 입문</button>' +
+      '<button class="dbtn2' + ((s.track || "deep") === "deep" ? " on" : "") + '" data-act="track" data-v="deep">📚 심화</button></div></div>' +
+      '<div class="dsec"><h4>급수</h4><div class="drow wrap">' + caps.map(function (c) {
+        return '<button class="dchip' + (String(s.cap) === String(c[0]) ? " on" : "") + '" data-act="grade" data-v="' + c[0] + '">' + c[1] + "</button>";
+      }).join("") + '<button class="dchip' + (s.show2 ? " on" : "") + '" data-act="show2">2급 ' + (s.show2 ? "보임" : "보기") + "</button></div></div>" +
+      '<div class="dsec"><h4>학습 도구</h4><div class="dlist">' +
+      [['#/quiz/combo', '🧩 부수 조합식'], ['#/quiz/words', '📚 한자어 확장'], ['#/quiz/context', '📝 문맥 빈칸'],
+        ['#/games', '🎮 썰과 게임'], ['#/stories', '✨ 신기한 한자 이야기'], ['#/review', '🔁 복습 노트'], ['#/learn', '5단계 학습 루프']].map(function (x) {
+        return '<button class="ditem" data-act="goto" data-go="' + x[0] + '">' + x[1] + "<span>›</span></button>";
+      }).join("") + "</div></div>" +
+      '<div class="dsec"><h4>글자 보기</h4><div class="drow">' +
+      '<button class="dbtn2' + ((s.font || "serif") === "serif" ? " on" : "") + '" data-act="font" data-v="serif">✒️ 명조(붓글씨)</button>' +
+      '<button class="dbtn2' + (s.font === "gothic" ? " on" : "") + '" data-act="font" data-v="gothic">🖥️ 고딕</button></div></div>' +
+      '<div class="dsec"><h4>인쇄</h4><div class="dlist">' +
+      '<button class="ditem" data-act="goto" data-go="#/print">🖨️ 지금 주제 단어장 인쇄<span>›</span></button></div></div>' +
+      '<div class="dsec boss"><h4>원장님 전용</h4>' +
+      '<button class="ditem" data-act="goto" data-go="#/pins">📌 2급 글자 항상 노출 설정 <span>' + Object.keys(s.pins || {}).length + '개 ›</span></button>' +
+      '<p class="dtip">핀을 꽂은 2급 글자는 [2급] 단추를 누르지 않아도 기본 화면에 늘 나옵니다.</p></div>';
+  }
+  function ensureDrawer() {
+    var d = document.getElementById("drawer");
+    if (d) return d;
+    d = document.createElement("div");
+    d.id = "drawer";
+    d.className = "drawer";
+    d.setAttribute("aria-hidden", "true");
+    d.addEventListener("click", function (e) {
+      if (e.target === d || (e.target.closest && e.target.closest('[data-act="dclose"]'))) closeDrawer();
+    });
+    document.body.appendChild(d);
+    return d;
+  }
+  function openDrawer() {
+    var d = ensureDrawer();
+    d.innerHTML = '<div class="dpanel" role="dialog" aria-label="메뉴">' + drawerHTML() + "</div>";
+    d.classList.add("on");
+    d.setAttribute("aria-hidden", "false");
+    document.body.classList.add("locked");
+  }
+  function closeDrawer() {
+    var d = document.getElementById("drawer");
+    if (!d) return;
+    d.classList.remove("on");
+    d.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("locked");
+  }
+  function handHTML() {
+    return '<div class="hpanel" role="dialog" aria-label="선생님 호출">' +
+      '<div class="hhead"><b>✋ 선생님, 여기까지 봤어요</b><button class="dclose" data-act="hclose" aria-label="닫기">✕</button></div>' +
+      '<p class="htip">막힌 곳을 누르면 선생님 화면에 바로 표시됩니다.</p>' +
+      '<div class="hlist">' + [["help", "이 글자가 이해가 안 돼요"], ["more", "한자어를 더 설명해 주세요"], ["check", "제가 읽은 게 맞는지 봐 주세요"]]
+        .map(function (x) { return '<button class="hitem" data-act="handpick" data-v="' + x[0] + '">' + x[1] + "<span>›</span></button>"; }).join("") + "</div>" +
+      '<button class="btn soft wide" data-act="hclose">닫기</button></div>';
+  }
+  function openHand() {
+    var d = ensureDrawer();
+    d.innerHTML = handHTML();
+    d.classList.add("on", "hand");
+    d.setAttribute("aria-hidden", "false");
+    document.body.classList.add("locked");
+  }
+  function closeHand() {
+    closeDrawer();
+    var d = document.getElementById("drawer");
+    if (d) d.classList.remove("hand");
+  }
+
+  /* ---------- 원장님: 2급 항상 노출 핀 ---------- */
+  function viewPins() {
+    var s = S.settings(), pins = s.pins || {};
+    var o = taxOpts({ show2: true, cap: "all", sub: "all" });
+    var two = TAX.list(o).filter(function (r) { return TAX.is2(r); });
+    var secs = TAX.sections(o).map(function (sc) {
+      var rows = sc.chars.filter(function (r) { return TAX.is2(r); });
+      if (!rows.length) return "";
+      return '<section class="thsec"><div class="thhead"><b>' + esc(sc.theme.label) + '</b><span class="thn">' + rows.length + "자</span></div>" +
+        '<div class="pingrid">' + rows.map(function (r) {
+          return '<button class="pinc' + (pins[r.c] ? " on" : "") + '" data-act="pin" data-c="' + r.c + '">' +
+            '<span class="hc">' + r.c + '</span><span class="hn">' + esc(r.h + " " + r.e) + "</span>" +
+            '<span class="pk">' + (pins[r.c] ? "📌 항상" : "＋") + "</span></button>";
+        }).join("") + "</div></section>";
+    }).join("");
+    app.innerHTML = topbar("2급 항상 노출", { back: true }) +
+      '<div class="shell">' +
+      '<div class="card pad bossnote"><b>원장님 전용</b><p>2급 글자 ' + two.length + '자 가운데, 아이들이 기본 화면에서도 만나야 할 글자에 핀을 꽂아 두세요. 핀을 꽂으면 [2급] 단추를 누르지 않아도 늘 보입니다.</p>' +
+      '<span class="small muted">지금 핀 ' + Object.keys(pins).length + '자</span></div>' +
+      secs + "</div>";
+  }
+
+  /* ---------- 인쇄용 단어장 ---------- */
+  function viewPrint() {
+    var s = S.settings(), o = taxOpts({ cap: "all", show2: true });
+    var secs = TAX.sections(o);
+    var title = (TAX.group(s.group) || {}).label || "한자";
+    var body = secs.map(function (sc) {
+      return '<h3 class="pth">' + esc(sc.theme.label) + '</h3><table class="ptable"><tbody>' +
+        sc.chars.map(function (r) {
+          var ws = (r.w || []).slice(0, 4).map(function (w) { return esc(w[0] + "(" + w[1] + ") " + w[2]); }).join(" · ");
+          return '<tr><td class="pc">' + r.c + '</td><td class="ph">' + esc(r.h + " " + r.e) + '</td><td class="pw">' + ws + "</td></tr>";
+        }).join("") + "</tbody></table>";
+    }).join("");
+    app.innerHTML = topbar("인쇄", { back: true }) +
+      '<div class="shell printpage">' +
+      '<div class="noprint row"><button class="btn primary grow" data-act="doprint">🖨️ 인쇄하기</button>' +
+      '<button class="btn grow" data-act="back">돌아가기</button></div>' +
+      '<h2 class="ptitle">한자끝판왕 · ' + esc(title) + ' 단어장</h2><p class="psub">글자와 한자어를 소리 내어 읽어 보세요.</p>' + body + "</div>";
+    setTimeout(function () { try { window.print(); } catch (e) { } }, 350);
+  }
+
+  /* ---------- 한자어 마인드맵 (중심 한자 → 단어 카드) ---------- */
+  function wordMapHTML(c) {
+    var ws = TAX.wordsOf(c).slice(0, 6);
+    if (!ws.length) return "";
+    var N = ws.length, cx = 170, cy = 148, R = N > 4 ? 108 : 104;
+    var nodes = ws.map(function (w, i) {
+      var a = (-90 + i * 360 / N) * Math.PI / 180;
+      var x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * (R * 0.82);
+      var mx = (cx + x) / 2 + (y - cy) * 0.12, my = (cy + y) / 2 - (x - cx) * 0.12;
+      var on = ui.wsel === w[0];
+      return '<path class="wlink' + (on ? " on" : "") + '" d="M' + cx + ' ' + cy + ' Q' + mx + ' ' + my + ' ' + x + ' ' + y + '"/>' +
+        '<g class="wnode' + (on ? " on" : "") + '" data-act="wmap" data-w="' + esc(w[0]) + '" data-c="' + c + '" tabindex="0" role="button">' +
+        '<rect x="' + (x - 42) + '" y="' + (y - 16) + '" width="84" height="32" rx="16"/>' +
+        '<text x="' + x + '" y="' + (y + 5) + '">' + esc(w[0]) + "</text></g>";
+    }).join("");
+    var sel = null;
+    ws.forEach(function (w) { if (w[0] === ui.wsel) sel = w; });
+    var meta = "";
+    if (TAX.entry(c)) {
+      var t = TAX.theme(TAX.entry(c).th) || {};
+      meta = (t.label || "") + " · " + TAX.gradeText(TAX.entry(c).g) +
+        (TAX.entry(c).r ? " · 부수" : "") + " · ";
+    }
+    return '<div class="wmapwrap">' +
+      '<div class="whead2"><div><h3>한자어 마인드맵</h3><p>' + esc(meta) + c + "에서 뻗어 나가는 말 — 단어를 누르면 뜻과 쓰임이 열려요</p></div></div>" +
+      '<div class="wmapbox"><svg class="wmap" viewBox="0 0 340 300" role="img" aria-label="' + esc(c) + ' 한자어 마인드맵">' +
+      nodes +
+      '<circle class="wcenter" cx="' + cx + '" cy="' + cy + '" r="34"/>' +
+      '<text class="wcenterz" x="' + cx + '" y="' + (cy + 12) + '">' + c + "</text></svg></div>" +
+      (sel ? wdetailHTML(sel) : '<p class="wmaphint">가지를 누르면 단어 카드가 열려요</p>') + "</div>";
+  }
+  function wdetailHTML(w) {
+    var parts = TAX.parts(w[0]).map(function (p) {
+      return '<span class="wpart"><b>' + p.c + "</b>" + (p.hun ? '<i>' + esc(p.hun + " " + p.eum) + "</i>" : "") + "</span>";
+    }).join("");
+    var note = TAX.wordNote(w);
+    if (!note) {
+      /* 설명이 없는 옛 자료 단어는 낱자 뜻을 이어 붙여 특징을 만든다 */
+      var known = TAX.parts(w[0]).filter(function (p) { return p.hun; });
+      if (known.length >= 2) {
+        note = known.map(function (p) { return "‘" + p.hun + "’"; }).join(" + ") + " → " + w[2] + "라는 뜻이에요.";
+      }
+    }
+    return '<div class="wdetail" id="wdetail">' +
+      '<div class="wdhead"><span class="wdh">' + esc(w[0]) + "</span>" +
+      '<span class="wdr">' + esc(w[1]) + "</span>" + spkPair(w[0]) + "</div>" +
+      '<div class="wdmean">' + esc(w[2]) + "</div>" +
+      '<div class="wdparts">' + parts + "</div>" +
+      (note ? '<div class="wdnote">💬 ' + esc(note) + "</div>" : "") +
+      '<div class="wdrow"><button class="btn sm soft" data-act="speak" data-lang="ko-KR" data-text="' + esc(w[0]) + '">🔊 우리말 발음</button>' +
+      '<button class="btn sm soft" data-act="wclose">닫기</button></div></div>';
   }
 
   /* ---------- 글자 상세 ---------- */
@@ -555,6 +906,7 @@
       (hub.length ? mindmapHTML(c) : "") +
       flow +
       (!hub.length && parent ? '<button class="upnote" data-act="char" data-c="' + parent + '">🧩 <b>' + parent + "</b>에서 뻗어 나온 글자예요 · " + parent + " 지도 보기 ›</button>" : "") +
+      wordMapHTML(c) +
       panelHTML(ui.branch || c) +
       "</div>";
   }
@@ -1276,6 +1628,9 @@
     var p = h.split("/").filter(Boolean);
     if (!p.length) return viewHome();
     switch (p[0]) {
+      case "learn": return viewLearn();
+      case "pins": return viewPins();
+      case "print": return viewPrint();
       case "char": return viewChar(decodeURIComponent(p[1] || ""));
       case "quiz":
         if (p[1] === "combo") return viewCombo();
@@ -1313,7 +1668,52 @@
         if (history.length > 1) history.back(); else location.hash = "#/";
         break;
       case "home": location.hash = "#/"; break;
-      case "goto": location.hash = el.getAttribute("data-go"); break;
+      case "goto": closeDrawer(); location.hash = el.getAttribute("data-go"); break;
+      /* ---- 2026-12-08 3대 분류 화면 ---- */
+      case "drawer": openDrawer(); break;
+      case "dclose": closeDrawer(); break;
+      case "hand": openHand(); break;
+      case "hclose": closeHand(); break;
+      case "handpick":
+        S.bumpHand ? S.bumpHand(el.getAttribute("data-v")) : null;
+        closeHand();
+        toast("선생님께 손을 들었어요. 잠시만 기다려 주세요", "ok");
+        break;
+      case "track":
+        S.settings({ track: el.getAttribute("data-v") });
+        closeDrawer();
+        if (location.hash !== "#/" && location.hash !== "") location.hash = "#/";
+        else render();
+        break;
+      case "group": S.settings({ group: el.getAttribute("data-v") }); render({ keepScroll: true }); break;
+      case "sub": S.settings({ sub: el.getAttribute("data-v") }); render({ keepScroll: true }); break;
+      case "show2":
+        S.settings({ show2: !S.settings().show2 });
+        closeDrawer();
+        render({ keepScroll: true });
+        toast(S.settings().show2 ? "2급 글자를 만들었어요" : "2급 글자를 담아 두었어요");
+        break;
+      case "pin": {
+        var pins = Object.assign({}, S.settings().pins || {});
+        var pc = el.getAttribute("data-c");
+        if (pins[pc]) delete pins[pc]; else pins[pc] = 1;
+        S.settings({ pins: pins });
+        render({ keepScroll: true });
+        toast(pins[pc] ? pc + " 를 항상 보이게 했어요" : pc + " 핀을 풀었어요");
+        break;
+      }
+      case "font":
+        S.settings({ font: el.getAttribute("data-v") });
+        applyFont();
+        closeDrawer();
+        toast(S.settings().font === "gothic" ? "고딕 글씨로 바꿨어요" : "명조(붓글씨)로 바꿨어요");
+        break;
+      case "wmap":
+        ui.wsel = ui.wsel === el.getAttribute("data-w") ? null : el.getAttribute("data-w");
+        render({ keepScroll: true });
+        break;
+      case "wclose": ui.wsel = null; render({ keepScroll: true }); break;
+      case "doprint": try { window.print(); } catch (err) { } break;
       case "grade":
         S.settings({ cap: el.getAttribute("data-v") === "all" ? "all" : Number(el.getAttribute("data-v")) });
         render({ keepScroll: true }); break;
@@ -1526,8 +1926,10 @@
     el.click();
   });
 
-  window.addEventListener("hashchange", function () { ui.branch = null; ui.mapRole = "all"; ui.mapPage = 0; ui.reveal = {}; ui.wordOpen = {}; ui.wordAll = false; route(); });
+  window.addEventListener("hashchange", function () { ui.branch = null; ui.mapRole = "all"; ui.mapPage = 0; ui.reveal = {}; ui.wordOpen = {}; ui.wordAll = false; ui.wsel = null; closeDrawer(); route(); });
   window.__hanjaUI = ui;   // 검사 도구가 현재 문제·화면 상태를 읽는 통로(앱 동작에는 쓰지 않음)
+  window.__hanjaApplyFont = applyFont;
+  applyFont();
   if (!location.hash) location.hash = "#/";
   route();
 })();

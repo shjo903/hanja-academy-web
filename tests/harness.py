@@ -32,6 +32,9 @@ JS_FILES = [
     "js/pictograms.js",
     "data/doodles.js",
     "js/store.js",
+    "data/taxonomy.js",
+    "js/tax.js",
+    "js/scenes.js",
 ]
 
 STUB = """

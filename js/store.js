@@ -53,7 +53,11 @@
       finalDay: "",         // 마지막으로 마무리 오답 테스트를 마친 날
       streak: 0,
       lastDay: "",
-      settings: { cap: "all", theme: "all", kind: "basic", role: "all", grade: "", semester: "", carryGrade: false }
+      settings: {
+        cap: "all", theme: "all", kind: "basic", role: "all", grade: "", semester: "", carryGrade: false,
+        /* 2026-12-08 3대 분류 개편 — 트랙·대분류·소분류·2급·원장님 핀·글꼴 */
+        track: "deep", group: "nature", sub: "all", show2: false, pins: {}, font: "serif"
+      }
     };
   }
 
@@ -285,10 +289,12 @@
   function settings(patch) {
     var s = load();
     if (patch) {
-      ["cap", "theme", "kind", "role", "grade", "semester"].forEach(function (k) {
+      ["cap", "theme", "kind", "role", "grade", "semester", "track", "group", "sub", "font"].forEach(function (k) {
         if (Object.prototype.hasOwnProperty.call(patch, k)) s.settings[k] = patch[k];
       });
       if (Object.prototype.hasOwnProperty.call(patch, "carryGrade")) s.settings.carryGrade = !!patch.carryGrade;
+      if (Object.prototype.hasOwnProperty.call(patch, "show2")) s.settings.show2 = !!patch.show2;
+      if (patch.pins && typeof patch.pins === "object") s.settings.pins = patch.pins;
       s.settings.grade = normGrade(s.settings.grade);
       s.settings.semester = normSemester(s.settings.semester);
       save();

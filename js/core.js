@@ -791,7 +791,7 @@
     var t = MATCH_TIME;
     var raw = t.base + t.perChar * Math.max(0, Number(chars) || 0);
     var lo = Math.min(t.min, t.cap), hi = Math.max(lo, Math.min(t.max, t.cap));
-    return Math.round(Math.max(lo, Math.min(hi, raw)) * 10) / 10;
+    return Math.round((Math.max(lo, Math.min(hi, raw)) + 1e-9) * 10) / 10;   /* 0.15 배수의 부동소수 오차 보정 */
   }
 
   /* 한 판에 쓸 6쌍 — 글자 수와 시간까지 함께 준다 */
