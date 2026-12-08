@@ -108,6 +108,7 @@ with sync_playwright() as p:
     pg.fill("#trNum", "12345678")
     pg.wait_for_timeout(200)
     ok("② 엄마로 전환", pg.inner_text("#tpStep").strip() == "② 엄마")
+    ok("엄마 단계 placeholder 바뀜", "엄마" in (pg.get_attribute("#trNum", "placeholder") or ""))
     ok("학생 번호 배지", pg.inner_text("#tpDoneNum").strip() == "010-1234-5678")
     ok("아직 잠김", pg.is_disabled("#trGo"))
     pg.fill("#trNum", "87654321")

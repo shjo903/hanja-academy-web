@@ -1637,6 +1637,14 @@
     if (done) done.hidden = !stage2;
     if (num) num.textContent = stage2 ? ("010-" + trStu.slice(0, 4) + "-" + trStu.slice(4)) : "";
     if (step) { step.textContent = stage2 ? "② 엄마" : "① 학생"; step.className = "tp-step" + (stage2 ? " mom" : ""); }
+    var numEl = document.getElementById("trNum");
+    if (numEl && numEl.setAttribute) {
+      var narrow = false;
+      try { narrow = Number(numEl.clientWidth || 0) > 0 && Number(numEl.clientWidth) < 180; } catch (e) { narrow = false; }
+      numEl.setAttribute("placeholder", stage2
+        ? (narrow ? "엄마 번호 8자리" : "엄마(보호자) 번호 뒤 8자리")
+        : (narrow ? "본인 번호 8자리" : "학생 본인 번호 뒤 8자리"));
+    }
     var nm = name ? String(name.value || "").trim() : "";
     if (go) go.disabled = !(nm && /^\d{8}$/.test(trStu) && /^\d{8}$/.test(trMom));
   }
