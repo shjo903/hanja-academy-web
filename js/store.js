@@ -374,6 +374,7 @@
         if (!pfSubject) return res;
         return stateGet("settings").then(function (cur) {
           if (cur && typeof cur !== "object") cur = null;
+          if (cur && cur.ok === false) cur = null;      /* 토큰 오류 응답은 없는 것으로 본다 */
           var prev = cur ? String(cur.subject || "") : "";
           var prevSchool = cur ? String(cur.school || "") : "";
           var prevPhone = cur ? String(cur.parentPhone || "") : "";
