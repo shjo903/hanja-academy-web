@@ -516,6 +516,7 @@
       ((S.settings().group || "nature") === "nature" ? calendarStrip() : "") +
       '<div id="taxSections">' + themeSections(opts, hzCard) + "</div>" +
       '<div class="foot"><button class="link" data-act="goto" data-go="#/learn">5단계 학습 루프 ›</button>' +
+      '<button class="link" data-act="goto" data-go="#/trial">🧪 체험 등록</button>' +
       '<button class="link" data-act="reset">기록 지우기</button></div>' +
       "</div>";
   }
@@ -580,6 +581,8 @@
       '<button class="dbtn2' + (s.font === "gothic" ? " on" : "") + '" data-act="font" data-v="gothic">🖥️ 고딕</button></div></div>' +
       '<div class="dsec"><h4>인쇄</h4><div class="dlist">' +
       '<button class="ditem" data-act="goto" data-go="#/print">🖨️ 지금 주제 단어장 인쇄<span>›</span></button></div></div>' +
+      '<div class="dsec"><h4>처음 오셨나요?</h4><div class="dlist">' +
+      '<button class="ditem" data-act="goto" data-go="#/trial">🧪 체험 등록 (이름·학교·번호)<span>›</span></button></div></div>' +
       '<div class="dsec boss"><h4>원장님 전용</h4>' +
       '<button class="ditem" data-act="goto" data-go="#/pins">📌 2급 글자 항상 노출 설정 <span>' + Object.keys(s.pins || {}).length + '개 ›</span></button>' +
       '<p class="dtip">핀을 꽂은 2급 글자는 [2급] 단추를 누르지 않아도 기본 화면에 늘 나옵니다.</p></div>';
@@ -1614,6 +1617,83 @@
     C.hubChildren(c, "all").forEach(function (k) { if (out.indexOf(k.c) < 0) out.push(k.c); });
     return out;
   }
+  /* ---------- 🧪 처음 온 학생 체험 등록 (2026-12-09 — 전 과목 체험학습 연계)
+     한자끝판왕은 원래 이름을 받지 않았다. 서랍·홈 아래 `🧪 체험 등록`을 누르면
+     이름·학교 한 칸 + ①②번호(학생→엄마)를 받아 수학 앱과 같은 서버(trial_login)에 등록한다.
+     등록되면 선생님 화면 체험 목록·[등록]에 학교·과목(한자)까지 채워져 뜨고,
+     이미 다른 과목에서 체험한 학생이면 같은 기록에 '한자'만 더해진다. */
+  var trStu = "", trMom = "";
+  function trSchoolName() {
+    var el = document.getElementById("trSchool");
+    if (!el) return "";
+    return String(el.value || "").replace(/\s+/g, "")
+      .replace(/(초등학교|중학교|고등학교)$/, function (m) { return m.charAt(0); }).slice(0, 20);
+  }
+  function trPaint() {
+    var name = document.getElementById("trName");
+    var done = document.getElementById("tpDone"), num = document.getElementById("tpDoneNum");
+    var step = document.getElementById("tpStep"), go = document.getElementById("trGo");
+    var stage2 = !!trStu;
+    if (done) done.hidden = !stage2;
+    if (num) num.textContent = stage2 ? ("010-" + trStu.slice(0, 4) + "-" + trStu.slice(4)) : "";
+    if (step) { step.textContent = stage2 ? "② 엄마" : "① 학생"; step.className = "tp-step" + (stage2 ? " mom" : ""); }
+    var nm = name ? String(name.value || "").trim() : "";
+    if (go) go.disabled = !(nm && /^\d{8}$/.test(trStu) && /^\d{8}$/.test(trMom));
+  }
+  function viewTrial() {
+    var set = S.settings();
+    app.innerHTML = topbar("체험 등록", { back: true }) +
+      '<div class="shell">' +
+      '<div class="card pad trialcard">' +
+      '<div class="trial-h"><b>처음 오셨나요?</b><span>이름·학교를 쓰고, 번호를 차례로 입력하세요</span></div>' +
+      '<input class="input tname" id="trName" type="text" maxlength="20" autocomplete="off" placeholder="이름 (예: 김민준)" value="' + esc(set.name || "") + '">' +
+      '<input class="input tschool" id="trSchool" type="text" maxlength="20" autocomplete="off" placeholder="학교 (예: 부흥중)" value="' + esc(set.school || "") + '">' +
+      '<div class="tp-done" id="tpDone" hidden><span class="tp-tag">학생 <b id="tpDoneNum">010-0000-0000</b></span>' +
+      '<button class="tp-edit" id="tpEdit" type="button">수정</button></div>' +
+      '<div class="trial-ph"><span class="tp-step" id="tpStep">① 학생</span><span class="tp-fix">010</span>' +
+      '<span class="tp-dash">-</span>' +
+      '<input class="input tp8" id="trNum" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="본인 번호 뒤 8자리"></div>' +
+      '<button class="btn primary block" id="trGo" type="button" disabled>체험 등록하기</button>' +
+      '<p class="trial-note">선생님이 <b>정식 학생으로 등록</b>해 주시면 그때부터 학원 기록으로 이어집니다. 지금 배운 기록은 이 기기에 저장돼요.</p>' +
+      '</div></div>';
+    var el = document.getElementById("trNum"), go = document.getElementById("trGo"), edit = document.getElementById("tpEdit");
+    if (el) el.addEventListener("input", function () {
+      var v = String(el.value || "").replace(/\D/g, "").slice(0, 8);
+      if (el.value !== v) el.value = v;
+      if (!trStu) { if (v.length === 8) { trStu = v; trMom = ""; el.value = ""; trPaint(); return; } }
+      else { trMom = (v.length === 8) ? v : ""; }
+      trPaint();
+    });
+    if (edit) edit.addEventListener("click", function () { trStu = ""; trMom = ""; if (el) { el.value = ""; el.focus(); } trPaint(); });
+    var nm = document.getElementById("trName");
+    if (nm) nm.addEventListener("input", trPaint);
+    var sc = document.getElementById("trSchool");
+    if (sc) sc.addEventListener("blur", function () { var v = trSchoolName(); if (v !== sc.value) sc.value = v; });
+    if (go) go.addEventListener("click", function () {
+      var n = nm ? String(nm.value || "").trim() : "";
+      var school = trSchoolName();
+      if (!n) { toast("이름을 적어 주세요.", "no"); if (nm) nm.focus(); return; }
+      if (!school) { toast("학교 이름을 적어 주세요. (예: 부흥중)", "no"); if (sc) sc.focus(); return; }
+      if (!/^\d{8}$/.test(trStu) || !/^\d{8}$/.test(trMom)) { toast("학생·엄마 번호를 모두 넣어 주세요.", "no"); return; }
+      go.disabled = true; go.textContent = "등록 중…";
+      function after(res) {
+        if (res && res.ok) {
+          trStu = ""; trMom = "";
+          toast("체험 등록 완료 — 선생님 화면에 떴어요!", "ok");
+          location.hash = "#/";
+          return;
+        }
+        if (res && res.need_confirm) { S.trialLogin(n, trStu, true, trMom, { school: school, subject: "한자" }).then(after, function () { go.disabled = false; go.textContent = "체험 등록하기"; toast("등록하지 못했습니다.", "no"); }); return; }
+        go.disabled = false; go.textContent = "체험 등록하기";
+        toast((res && res.message) || "체험 등록을 하지 못했습니다.", "no");
+      }
+      S.trialLogin(n, trStu, true, trMom, { school: school, subject: "한자" }).then(after, function () {
+        go.disabled = false; go.textContent = "체험 등록하기"; toast("등록하지 못했습니다.", "no");
+      });
+    });
+    trPaint();
+  }
+
   function route() {
     clearQuizAuto();
     /* 누적오답 화면은 해시 없이 그 자리에 그리는 화면 — 다른 곳으로 이동하면 깨끗이 닫는다 */
@@ -1629,6 +1709,7 @@
     switch (p[0]) {
       case "learn": return viewLearn();
       case "pins": return viewPins();
+      case "trial": return viewTrial();
       case "print": return viewPrint();
       case "char": return viewChar(decodeURIComponent(p[1] || ""));
       case "quiz":

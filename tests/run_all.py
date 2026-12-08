@@ -26,4 +26,6 @@ if __name__ == "__main__":
     print("\n스크린샷:", os.path.join(APP, "screens"))
     # 해설 위치·체류 시간 검사(2026-12-06) — 단순 스크립트라 따로 실행한다
     extra = subprocess.run([sys.executable, os.path.join(HERE, "test_explain.py")], cwd=HERE)
-    sys.exit(0 if result.wasSuccessful() and extra.returncode == 0 else 1)
+    # 체험 등록 + 인쇄(2026-12-09) — 실브라우저 스크립트라 따로 실행한다
+    trial = subprocess.run([sys.executable, os.path.join(HERE, "test_trial_print.py")], cwd=HERE)
+    sys.exit(0 if result.wasSuccessful() and extra.returncode == 0 and trial.returncode == 0 else 1)

@@ -931,3 +931,31 @@ body.gothic .hz .hc,body.gothic .kz .kch,body.gothic .wnode text,body.gothic .wd
 .ptable .pc{width:46px}
 .ptable .ph{width:72px}
 .ptable .pw{width:auto}
+
+/* ============================================================
+   🧪 체험 등록 (2026-12-09 — 전 과목 체험학습 학교·번호 연계)
+   이름·학교 한 칸 + ①②번호(학생→엄마)를 한 화면에서.
+   ============================================================ */
+.trialcard{margin-top:12px;padding:16px 15px 18px}
+.trial-h{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;margin-bottom:10px}
+.trial-h b{font-size:14px;color:var(--acc-deep)}
+.trial-h span{font-size:11.5px;color:var(--muted)}
+.trialcard .input{display:block;width:100%;box-sizing:border-box;margin-bottom:8px;padding:11px 10px;
+  font-size:16px;font-weight:700;color:var(--ink);background:#fff;border:1px solid var(--line);
+  border-radius:12px;text-align:center;font-family:var(--sans)}
+.trialcard .input::placeholder{color:#B4A491;font-weight:600;font-size:13.5px;letter-spacing:0}
+.trial-ph{display:flex;align-items:center;gap:5px;margin-top:2px}
+.trial-ph .tp-step{flex:none;font-size:11.5px;font-weight:800;color:var(--acc-deep);background:var(--acc-soft);
+  border:1px solid var(--line);border-radius:8px;padding:3px 7px;white-space:nowrap}
+.trial-ph .tp-step.mom{color:#9A5B12;background:#FDF1DE;border-color:#EDD7B4}
+.trial-ph .tp-fix{font-size:16px;font-weight:800;color:var(--ink);letter-spacing:.5px}
+.trial-ph .tp-dash{color:var(--muted);font-weight:800}
+.trial-ph .input{margin-bottom:0;flex:1;min-width:0;letter-spacing:2px;font-weight:800}
+.tp-done{display:flex;align-items:center;gap:6px;margin:0 0 8px}
+.tp-done[hidden]{display:none}
+.tp-done .tp-tag{font-size:12px;font-weight:700;color:#1E6A4B;background:#E6F6EE;border:1px solid #BFE5D2;border-radius:8px;padding:3px 8px}
+.tp-done .tp-tag b{font-weight:800;letter-spacing:.3px}
+.tp-done .tp-edit{font-size:11.5px;font-weight:700;color:var(--ink2);background:#fff;border:1px solid var(--line);border-radius:8px;padding:3px 8px;cursor:pointer}
+.trialcard .btn.block{margin-top:10px}
+.trial-note{font-size:11.5px;line-height:1.6;color:var(--muted);margin:10px 2px 0}
+@media (max-width:360px){.trial-ph .tp-step{font-size:11px;padding:2px 5px}}

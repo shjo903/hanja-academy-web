@@ -56,7 +56,9 @@
       settings: {
         cap: "all", theme: "all", kind: "basic", role: "all", grade: "", semester: "", carryGrade: false,
         /* 2026-12-08 3대 분류 개편 — 트랙·대분류·소분류·2급·원장님 핀·글꼴 */
-        track: "deep", group: "nature", sub: "all", show2: false, pins: {}, font: "serif"
+        track: "deep", group: "nature", sub: "all", show2: false, pins: {}, font: "serif",
+        /* 2026-12-09 체험 등록 — 이름·학교(선생님 화면 [등록]에 이어짐) */
+        name: "", school: ""
       }
     };
   }
@@ -289,7 +291,7 @@
   function settings(patch) {
     var s = load();
     if (patch) {
-      ["cap", "theme", "kind", "role", "grade", "semester", "track", "group", "sub", "font"].forEach(function (k) {
+      ["cap", "theme", "kind", "role", "grade", "semester", "track", "group", "sub", "font", "name", "school"].forEach(function (k) {
         if (Object.prototype.hasOwnProperty.call(patch, k)) s.settings[k] = patch[k];
       });
       if (Object.prototype.hasOwnProperty.call(patch, "carryGrade")) s.settings.carryGrade = !!patch.carryGrade;
@@ -302,6 +304,109 @@
     return s.settings;
   }
 
+  /* =====================================================================
+     🧪 처음 온 학생 체험 등록 (2026-12-09 원장님 지시 — 전 과목 체험학습 학교·번호 연계)
+     한자끝판왕은 예전에 학생 이름을 받는 화면이 없었다. 이 화면에서 처음 온 학생이
+     이름·학교·학생 번호·엄마 번호를 한 번 적으면, 수학 앱과 같은 Supabase(trial_login)에
+     체험 학생으로 등록되면서 선생님 화면 체험 목록·[등록]에 바로 뜨게 한다.
+       · 이미 수학·영어·국어·과사역에서 체험한 학생이 같은 이름·번호로 등록하면
+         같은 학생 기록에 '한자' 과목만 더해진다(수학, 한자).
+       · 성공했을 때만 이 기기에 이름·학교를 적어 둔다(다음에 화면에 보임).
+       · 학습 기록은 그대로 이 기기(localStorage)에만 남는다. */
+  var CLOUD = {
+    url: "https://ojkzilteoayhnznptskt.supabase.co",
+    key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9qa3ppbHRlb2F5aG56bnB0c2t0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4NTg3NTQsImV4cCI6MjExMTQzNDc1NH0.GtbfkLdXlvVkhQCEbWlAbDl9Ju9HL7kCwN4zF5AivUQ"
+  };
+  var trialToken = null;
+  var MY_SUBJECT = "한자";
+  function cloudRpc(fn, args) {
+    if (typeof fetch !== "function") return Promise.reject(new Error("no_fetch"));
+    return fetch(CLOUD.url + "/rest/v1/rpc/" + fn, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: CLOUD.key, Authorization: "Bearer " + CLOUD.key },
+      body: JSON.stringify(args || {})
+    }).then(function (r) {
+      if (!r.ok) throw new Error("http_" + r.status);
+      return r.json();
+    });
+  }
+  function subjectParts(v) {
+    return String(v === null || v === undefined ? "" : v).split(",")
+      .map(function (x) { return x.replace(/^\s+|\s+$/g, ""); }).filter(Boolean);
+  }
+  function mergeSubject(prev, mine) {
+    var out = [], parts = subjectParts(prev);
+    for (var i = 0; i < parts.length; i++) {
+      if (parts[i] === mine || parts[i].split("·").indexOf(mine) >= 0) continue;
+      out.push(parts[i]);
+    }
+    if (mine) out.push(mine);
+    return out.join(", ");
+  }
+  function trialLogin(name, phone8, confirm, guardian8, profile) {
+    var n = String(name === null || name === undefined ? "" : name).trim();
+    var p = String(phone8 === null || phone8 === undefined ? "" : phone8).replace(/\D/g, "");
+    var g = String(guardian8 === null || guardian8 === undefined ? "" : guardian8).replace(/\D/g, "");
+    if (!/^\d{8}$/.test(g)) g = "";
+    var pf = profile || {};
+    var pfSchool = String(pf.school || "").replace(/\s+/g, "").slice(0, 20);
+    var pfSubject = String(pf.subject || MY_SUBJECT).trim();
+    if (!n) return Promise.resolve({ ok: false, error: "id_required", message: "이름을 입력하세요." });
+    if (!/^\d{8}$/.test(p)) return Promise.resolve({ ok: false, error: "pin_format", message: "전화번호 8자리를 다시 확인해 주세요." });
+    function statePut(key, value) {
+      return cloudRpc("state_put", { p_token: trialToken, p_kind: "student", p_key: key, p_value: value })
+        .catch(function () { return { ok: false }; });
+    }
+    function stateGet(key) {
+      return cloudRpc("state_get", { p_token: trialToken, p_kind: "student", p_key: key })
+        .then(function (d) { return d && d.value !== undefined ? d.value : d; })
+        .catch(function () { return null; });
+    }
+    function keepProfile(res) {
+      if (!res || !res.ok) return Promise.resolve(res);
+      var patch = {};
+      if (g) patch.parentPhone = "010-" + g.slice(0, 4) + "-" + g.slice(4);
+      if (pfSchool) patch.school = pfSchool;
+      if (pfSubject) patch.subject = pfSubject;
+      if (!Object.keys(patch).length) return Promise.resolve(res);
+      patch.updatedAt = new Date().toISOString();
+      return statePut("hanja:trialSettings", patch).then(function () {
+        if (!pfSubject) return res;
+        return stateGet("settings").then(function (cur) {
+          if (cur && typeof cur !== "object") cur = null;
+          var prev = cur ? String(cur.subject || "") : "";
+          var prevSchool = cur ? String(cur.school || "") : "";
+          var prevPhone = cur ? String(cur.parentPhone || "") : "";
+          var merged = mergeSubject(prev, pfSubject);
+          var needSchool = !prevSchool && !!pfSchool;
+          var needPhone = !prevPhone && !!g;
+          if (cur && merged === prev && !needSchool && !needPhone) return res;
+          var next = {};
+          if (cur) for (var k in cur) next[k] = cur[k];
+          next.subject = merged;
+          if (needSchool) next.school = pfSchool;
+          if (needPhone) next.parentPhone = "010-" + g.slice(0, 4) + "-" + g.slice(4);
+          next.updatedAt = new Date().toISOString();
+          return statePut("settings", next).then(function () { return res; });
+        }, function () { return res; });
+      }, function () { return res; });
+    }
+    return cloudRpc("trial_login", { p_name: n, p_phone8: p, p_confirm: !!confirm }).then(function (d) {
+      if (!d) return { ok: false, error: "fail", message: "체험 등록을 하지 못했습니다." };
+      if (d.ok && d.token) {
+        trialToken = d.token;
+        /* 성공했을 때만 이 기기에 이름·학교를 적어 둔다 */
+        try { settings({ name: n, school: pfSchool || "" }); } catch (e) {}
+        return keepProfile({ ok: true, student: d.student || { name: n } });
+      }
+      return { ok: false, error: d.error || "fail", need_confirm: !!d.need_confirm,
+               message: d.message || "체험 등록을 하지 못했습니다." };
+    }, function () {
+      return { ok: false, error: "network", message: "지금은 체험 등록을 할 수 없습니다. 선생님께 확인하세요." };
+    });
+  }
+  function isTrial() { return !!trialToken; }
+
   global.HanjaStore = {
     INTERVALS: INTERVALS, WRONG_GAP: WRONG_GAP,
     load: load, save: save, reset: reset, today: today, plusDays: plusDays,
@@ -310,6 +415,6 @@
     currentStage: currentStage,
     startDone: startDone, markStartDone: markStartDone,
     finalDone: finalDone, markFinalDone: markFinalDone,
-    stats: stats, settings: settings
+    stats: stats, settings: settings, trialLogin: trialLogin, isTrial: isTrial
   };
 })(typeof window !== "undefined" ? window : this);
