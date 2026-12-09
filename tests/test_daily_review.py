@@ -253,7 +253,7 @@ class DailyReviewTest(unittest.TestCase):
     # ---------- 화면 공간 · 스크롤 (#33898) ----------
     def test_space_rules(self):
         ui = open(os.path.join(APP, "js", "ui.js"), encoding="utf-8").read()
-        self.assertIn("function nextView() { window.scrollTo(0, 0); render(); }", ui)
+        self.assertIn("function nextView() { explainClose(); window.scrollTo(0, 0); render(); }", ui)
         self.assertEqual(ui.count("nextView();"), 6, "다음 문제·다음 단계 이동 6곳")
         self.assertNotIn("회의자)와 소리를 빌린", ui, "하단 안내 줄 제거")
         self.assertNotIn("💡 같은 글자도 쓰임에 따라", ui)

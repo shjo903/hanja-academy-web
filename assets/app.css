@@ -969,3 +969,12 @@ body.gothic .hz .hc,body.gothic .kz .kch,body.gothic .wnode text,body.gothic .wd
 .trialcard .btn.block{margin-top:10px}
 .trial-note{font-size:11.5px;line-height:1.6;color:var(--muted);margin:10px 2px 0}
 @media (max-width:360px){.trial-ph .tp-step{font-size:11px;padding:2px 5px}}
+
+/* ? 도움말 — 화면에는 작은 ? 하나만, 설명은 서랍 한 곳에 (2026-12-09 원장님 지시) */
+.helpbtn{font-weight:900;font-size:16px}
+.helplist{margin:2px 0 0;padding-left:18px;font-size:14px;line-height:1.75;color:var(--ink,#2B2320)}
+.helplist li{margin:3px 0}
+/* 보기 가림 — 설명 문구 없이 큰 숫자와 막대만 */
+.hold-box{padding:24px 14px 18px}
+.hold-count{font-size:17px;font-weight:900}
+.hold-count b{min-width:46px;height:46px;font-size:24px}

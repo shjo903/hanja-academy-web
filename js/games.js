@@ -121,7 +121,7 @@
       root.innerHTML = '<div class="arena gresult">' +
         '<div class="big">' + st.score + "점</div>" +
         "<p>" + st.round + "문제 중 " + st.solved.length + "개 합체 · 최고 " + st.bestCombo + "콤보</p>" +
-        '<p class="tiny muted">' + (st.solved.length ? "합체한 글자: " + st.solved.join(" · ") : "다음엔 부품의 뜻을 먼저 떠올려 보세요.") + "</p>" +
+        (st.solved.length ? '<p class="tiny muted">합체한 글자: ' + st.solved.join(" · ") + "</p>" : "") +
         '<div class="row"><button class="btn primary" data-gact="again">다시 하기</button>' +
         '<button class="btn" data-gact="leave">그만하기</button></div></div>';
       if (opts.onFinish) opts.onFinish(st);
@@ -167,7 +167,7 @@
       left: [], right: [], links: [], linked: {}, sel: null,
       hit: 0, misses: 0, boards: 0, combo: 0, maxCombo: 0, score: 0,
       chars: 0, boardMs: 6000, leftMs: 6000, boardNo: 0,
-      locked: false, flash: null, done: false, msg: "왼쪽 한자어 → 오른쪽 뜻을 차례로 눌러요"
+      locked: false, flash: null, done: false, msg: ""
     };
     var tick = null, afterTimer = null;
 
@@ -207,7 +207,7 @@
       st.boardMs = Math.round(Math.min(C.MATCH_TIME.cap, b.sec) * 1000);
       st.leftMs = st.boardMs;
       st.links = []; st.linked = {}; st.sel = null; st.locked = false; st.flash = null;
-      st.msg = "왼쪽 한자어 → 오른쪽 뜻을 차례로 눌러요";
+      st.msg = "";
     }
 
     function clockText() { return (Math.max(0, st.leftMs) / 1000).toFixed(1); }
@@ -366,9 +366,7 @@
       }
       root.innerHTML = '<div class="arena gresult"><div class="big">' + st.boards + "판</div>" +
         "<p>" + st.hit + "쌍을 이었어요 · 점수 " + st.score + "점" + (st.misses ? " · 틀린 짝 " + st.misses + "번" : "") + "</p>" +
-        '<p class="tiny muted">' + (reason === "time"
-          ? "글자 수에 맞춘 제한시간이 다 됐어요. 판을 빨리 이을수록 다음 판 시간이 조금 더 붙습니다."
-          : "짝을 지은 한자어는 그 자리에서 기억에 남습니다.") + "</p>" +
+        '<p class="tiny muted">' + (reason === "time" ? "제한시간 종료" : "끝") + "</p>" +
         '<div class="row"><button class="btn primary" data-gact="again">한 번 더</button>' +
         '<button class="btn" data-gact="leave">그만하기</button></div></div>';
       if (opts.onFinish) opts.onFinish(st);

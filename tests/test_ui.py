@@ -935,6 +935,7 @@ class UiTest(unittest.TestCase):
     def test_combo_quiz(self):
         pg = self.page()
         self.open(pg, "#/quiz/combo")
+        pg.wait_for_timeout(5300)   # 2026-12-09 찍기 방지 — 보기는 5초 뒤에 열린다
         ans = pg.evaluate("window.__hanjaUI.quiz.q.answer")
         char = pg.evaluate("window.__hanjaUI.quiz.q.char")
         self.assertEqual(pg.eval_on_selector_all(".opt", "e=>e.length"), 4)
@@ -997,6 +998,7 @@ class UiTest(unittest.TestCase):
         """틀린 설명은 보기 단추 아래가 아니라 문제 바로 아래(보기를 밀어냄)에, 읽을 시간은 11초."""
         pg = self.page()
         self.open(pg, "#/quiz/combo")
+        pg.wait_for_timeout(5300)   # 2026-12-09 찍기 방지 — 보기는 5초 뒤에 열린다
         ans = pg.evaluate("window.__hanjaUI.quiz.q.answer")
         wrong = (ans + 1) % 4
         pg.click(".opt >> nth=%d" % wrong)
@@ -1179,6 +1181,7 @@ class UiTest(unittest.TestCase):
     def test_tablet_quiz(self):
         pg = self.page(1180, 820)
         self.open(pg, "#/quiz/combo")
+        pg.wait_for_timeout(5300)   # 2026-12-09 찍기 방지 — 보기는 5초 뒤에 열린다
         width = pg.eval_on_selector(".quizbox", "el=>Math.round(el.getBoundingClientRect().width)")
         self.assertLessEqual(width, 780, "태블릿에서도 문제 폭은 읽기 좋게 제한")
         pg.screenshot(path=os.path.join(SCREENS, "test_quiz_tablet.png"), full_page=True)
