@@ -250,8 +250,95 @@
     if (opts && opts.keepScroll) window.scrollTo(0, y);
   }
 
+
+  /* ------------------------------------------------------------------
+     2026-12-09 원장님 지시 — 프라이빗노트처럼 '찍기 방지'.
+     4지·5지선다(보기 고르기) 문제가 뜨면 5초 동안 보기를 가리고,
+     그동안 문제를 먼저 읽게 한다. 5초가 지나면 보기가 나타난다.
+     ------------------------------------------------------------------ */
+  var HOLD_MS = 5000;
+  var hold = { key: "", until: 0, id: null, done: {} };
+  /* 보기를 가리고 있는 동안만 참 — 화면에 가림 상자가 떠 있을 때만 반응한다 */
+  function holdActive() { return !!hold.key && Date.now() < hold.until && !!document.getElementById('holdSec'); }
+  function holdGate(key) {
+    if (!key) return false;
+    if (hold.key === key) { if (!holdActive()) return false; holdStart(); return true; }
+    if (hold.done[key]) return false;
+    hold.key = key; hold.until = Date.now() + HOLD_MS; hold.done[key] = 1;
+    holdStart();
+    return true;
+  }
+  function holdStart() {
+    if (hold.id) return;
+    hold.id = setInterval(function () {
+      var secEl = document.getElementById("holdSec");
+      var barEl = document.getElementById("holdBar");
+      if (!secEl) { holdClear(); return; }
+      var left = hold.until - Date.now();
+      if (left <= 0) { holdClear(); render(); return; }   /* 5초가 지나면 보기를 보여 준다 */
+      secEl.textContent = String(Math.max(1, Math.ceil(left / 1000)));
+      if (barEl) barEl.style.width = Math.min(100, Math.round((1 - left / HOLD_MS) * 100)) + "%";
+    }, 100);
+  }
+  function holdClear() {
+    if (hold.id) { clearInterval(hold.id); hold.id = null; }
+    hold.key = ""; hold.until = 0;
+  }
+  function holdHtml(note) {
+    var left = holdActive() ? Math.ceil((hold.until - Date.now()) / 1000) : Math.ceil(HOLD_MS / 1000);
+    return '<div class="hold-box" id="holdBox">' +
+      '<div class="hold-eye">👀 문제를 먼저 읽어 보세요</div>' +
+      '<div class="hold-count"><b id="holdSec">' + Math.max(1, left) + '</b>초 뒤에 보기가 나타나요</div>' +
+      '<div class="hold-bar"><i id="holdBar"></i></div>' +
+      '<div class="hold-ghost"><i></i><i></i><i></i><i></i></div>' +
+      (note ? '<p class="hold-note">' + esc(note) + "</p>" : "") +
+      "</div>";
+  }
+
+  /* ---------------- 풀이 읽기 시간 (2026-12-09 원장님 지시) ----------------
+     틀려서 해설(정답·이야기·팁)이 열린 순간부터 닫힐 때까지를 초로 재서 기록한다. */
+  var explain = { at: 0, key: "" };
+  var exLog = [];
+  var EX_STORE = "hanja.explain.v1.";
+  function exStoreKey() { return EX_STORE + ((S.settings() || {}).name || "anon"); }
+  function exRead() { try { return JSON.parse(localStorage.getItem(exStoreKey()) || "{}") || {}; } catch (e) { return {}; } }
+  function exWrite(d) {
+    try {
+      var ks = Object.keys(d.items || {});
+      if (ks.length > 400) ks.slice(0, ks.length - 400).forEach(function (k) { delete d.items[k]; });
+      var ds = Object.keys(d.days || {}).sort();
+      if (ds.length > 60) ds.slice(0, ds.length - 60).forEach(function (k) { delete d.days[k]; });
+      localStorage.setItem(exStoreKey(), JSON.stringify(d));
+    } catch (e) { }
+  }
+  function explainOpen(key) { if (explain.at) return; explain.at = Date.now(); explain.key = key || ""; }
+  function explainClose() {
+    if (!explain.at) return 0;
+    var sec = Math.round((Date.now() - explain.at) / 100) / 10;
+    var key = explain.key;
+    explain.at = 0; explain.key = "";
+    if (!key || !(sec >= 0.5) || sec > 1800) return 0;
+    exLog.push({ key: key, sec: sec });
+    var d = exRead();
+    d.items = d.items || {}; d.days = d.days || {};
+    var rec = d.items[key] || { sec: 0, n: 0 };
+    rec.sec = Math.round((Number(rec.sec || 0) + sec) * 10) / 10;
+    rec.n = Number(rec.n || 0) + 1;
+    d.items[key] = rec;
+    var day = (new Date()).toISOString().slice(0, 10);
+    d.days[day] = Math.round((Number(d.days[day] || 0) + sec) * 10) / 10;
+    d.updatedAt = new Date().toISOString();
+    exWrite(d);
+    return sec;
+  }
+  function exSession() {
+    var sum = 0;
+    for (var i = 0; i < exLog.length; i++) sum += exLog[i].sec;
+    return { n: exLog.length, sec: Math.round(sum * 10) / 10, avg: exLog.length ? Math.round((sum / exLog.length) * 10) / 10 : 0 };
+  }
+
   /* 다음 문제·다음 카드로 넘어갈 때는 항상 맨 위부터 (2026-12-06 #33898) */
-  function nextView() { window.scrollTo(0, 0); render(); }
+  function nextView() { explainClose(); window.scrollTo(0, 0); render(); }
 
   /* ---------- 옛 5단계 홈(학습 루프 화면) — 2026-12-08 부터 `#/learn` ---------- */
   function viewLearn() {
@@ -931,6 +1018,7 @@
     var q = ui.quiz;
     if (q.i >= q.total) return comboResult();
     var qq = q.q;
+    var holding = !q.answered && holdGate("combo|" + q.i + "|" + qq.char);
     var boxes = qq.comps.map(function (c, i) {
       return '<span class="fbox">' + c + "</span>" + (i < qq.comps.length - 1 ? '<span class="fop">+</span>' : "");
     }).join("");
@@ -975,7 +1063,7 @@
       '<p class="qtext">' + esc(qq.formula) + " — 빈칸에 들어갈 한자의 훈음을 고르세요</p>" +
       fb +
       hint +
-      '<div class="opts">' + opts + "</div>" +
+      (holding ? holdHtml("부품을 합친 글자의 훈음을 고르는 문제예요.") : '<div class="opts">' + opts + "</div>") +
       '<div class="qfoot">' +
       (q.answered ? '<button class="btn primary lg grow" data-act="combonext">' + (q.i + 1 >= q.total ? "결과 보기" : "다음 문제 ›") + "</button>" : "") +
       "</div>" +
@@ -1092,6 +1180,7 @@
       return showCtxResult();
     }
     var qq = q.q;
+    var holding = !q.answered && holdGate("ctx|" + q.i + "|" + qq.options[qq.answer].h);
     var sent = esc(qq.sentence).replace("___", '<span class="bl">' + (q.answered ? esc(qq.options[qq.answer].h) : "○○") + "</span>");
     var opts = qq.options.map(function (o, i) {
       var cls = "ctxopt";
@@ -1114,7 +1203,7 @@
       '<p class="sentence">' + sent + "</p>" +
       '<p class="qtext">소리는 같은데 한자가 다른 말 — 문맥에 맞는 쪽을 고르세요</p>' +
       fb +
-      '<div class="ctxopts">' + opts + "</div>" +
+      (holding ? holdHtml("문맥에 맞는 쪽을 고르는 문제예요.") : '<div class="ctxopts">' + opts + "</div>") +
       '<div class="qfoot">' + (q.answered ? '<button class="btn primary lg grow" data-act="ctxnext">' + (q.i + 1 >= q.total ? "결과 보기" : "다음 ›") + "</button>" : "") +
       "</div>" +
       "</div>";
@@ -1389,6 +1478,11 @@
       '<div class="stat"><b>' + st.due + "</b><span>오늘 복습</span></div>" +
       '<div class="stat"><b>' + st.wrong + "</b><span>틀린 글자</span></div>" +
       '<div class="stat"><b>' + st.streak + "</b><span>연속 일수</span></div></div>" +
+      (exSession().n || (exRead().days && Object.keys(exRead().days).length)
+        ? '<p class="tiny muted center" style="margin:8px 0 0">🧠 오답 풀이 읽기 — 이번엔 평균 ' + exSession().avg + '초 · ' +
+          exSession().n + '번' + (exRead().days && Object.keys(exRead().days).length
+            ? ' (오늘 ' + exRead().days[Object.keys(exRead().days).sort().pop()] + '초)' : '') + '</p>'
+        : "") +
       (st.todayWrong && !st.finalDone
         ? '<button class="card pad row" data-act="goto" data-go="#/quiz/combo" style="width:100%;gap:10px;text-align:left">' +
           '<span class="grow"><b>🎯 오늘 틀린 글자 ' + st.todayWrong + '개</b>' +
@@ -1506,6 +1600,7 @@
     var r = ui.review;
     if (!r.q) reviewQuestionNow();
     var q = r.q;
+    var holding = !r.answered && holdGate("review|" + r.kind + "|" + r.i + "|" + q.char);
     var opts = q.options.map(function (o, i) {
       var cls = "opt";
       if (r.answered) {
@@ -1531,7 +1626,7 @@
       '<div class="chhead" style="justify-content:center;margin-bottom:2px"><div class="big" style="width:84px;height:84px;font-size:52px">' + q.char + "</div></div>" +
       '<p class="qtext">이 글자의 훈음은?</p>' +
       fb +
-      '<div class="opts">' + opts + "</div>" +
+      (holding ? holdHtml("이 글자의 훈음을 고르는 문제예요.") : '<div class="opts">' + opts + "</div>") +
       '<div class="qfoot">' + (r.answered ? '<button class="btn primary lg grow" data-act="reviewnext">' +
         (r.i + 1 >= r.total ? "결과 보기" : "다음 글자 ›") + "</button>" : "") + "</div>" +
       '<p class="tiny muted center" style="margin-top:10px">' + (r.kind === "final" ? "오늘 틀린 글자를 다시 확인해요." : "복습 예정 글자를 다시 확인해요.") + "</p>" +
@@ -1851,6 +1946,7 @@
           if (rr.kind === "start") S.record(rch, true);   /* 맞히면 1·3·7·14 다음 단계 */
         } else {
           rr.wrong.push(rch);
+          explainOpen("review|" + rr.kind + "|" + rr.i + "|" + rch);
           /* 누적오답(복습)에서 틀림 — 그 회차는 통과로 치지 않고 다음 주(+7일)에 한 번 더 */
           S.record(rch, false, { review: true });
         }
@@ -1937,6 +2033,7 @@
         q.answered = true; q.pick = idx;
         var ok = idx === q.q.answer;
         if (ok) q.right++; else q.wrong.push(q.q.char);
+        if (!ok) explainOpen("combo|" + q.i + "|" + q.q.char);   /* 틀린 문제의 해설을 읽기 시작 */
         S.record(q.q.char, ok);
         render({ keepScroll: true });
         /* 정답은 짧게, 오답 해설은 길게 보여 준 뒤 다음 문제로 (2026-12-06) */
@@ -1985,7 +2082,7 @@
         var ci = Number(el.getAttribute("data-i"));
         q.answered = true; q.pick = ci;
         var cok = ci === q.q.answer;
-        if (cok) q.right++;
+        if (cok) q.right++; else explainOpen("ctx|" + q.i + "|" + q.q.options[q.q.answer].h);
         render({ keepScroll: true });
         /* 정답은 짧게, 오답 해설은 길게 보여 준 뒤 다음 문제로 (2026-12-06) */
         armQuizAuto(cok ? QUIZ_AUTO_OK_MS : QUIZ_AUTO_EXPLAIN_MS,
@@ -2016,6 +2113,11 @@
 
   window.addEventListener("hashchange", function () { ui.branch = null; ui.mapRole = "all"; ui.mapPage = 0; ui.reveal = {}; ui.wordOpen = {}; ui.wordAll = false; ui.wsel = null; closeDrawer(); route(); });
   window.__hanjaUI = ui;   // 검사 도구가 현재 문제·화면 상태를 읽는 통로(앱 동작에는 쓰지 않음)
+  window.__hanjaHold = function () { return { key: hold.key, active: holdActive() }; };
+  window.__hanjaExplainLog = function () { return exLog.slice(); };
+  window.__hanjaExplainOpen = explainOpen;
+  window.__hanjaExplainClose = explainClose;
+  window.__hanjaRender = render;
   window.__hanjaApplyFont = applyFont;
   applyFont();
   if (!location.hash) location.hash = "#/";
