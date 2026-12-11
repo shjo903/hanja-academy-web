@@ -1,0 +1,55 @@
+/* 한자끝판왕 · 학원 공식 색·미니앱 스타일 (2026-12-12 원장님 지시)
+   기준: `공부끝판왕 원장실` 미니앱 · `공부끝판왕 허브`
+   — 연한 남색 바탕(#F0F4FB) + 흰 카드 + 진한 남색 테두리(#2C4478) + 포인트(#1E3A8A)
+   — 뜻(이끼빛)·소리(쪽빛) 역할 색은 기능을 구별하는 색이라 그대로 둔다.
+   app.css 뒤에 덮어쓰는 방식이라 되돌리기 쉽다. */
+
+:root {
+  --ink: #131B2E;
+  --ink2: #33415C;
+  --muted: #55627A;
+  --bg: #F0F4FB;
+  --card: #FFFFFF;
+  --line: #C9D6EA;
+  --acc: #1E3A8A;
+  --acc-deep: #1E3A8A;
+  --acc-soft: #E2EBFA;
+  --acc-tint: #F0F4FB;
+  --acc-glow: #F0F4FB;
+  --navy-border: #2C4478;
+  --shadow: 0 2px 10px rgba(30, 58, 138, .06);
+  --shadow-sm: 0 1px 6px rgba(30, 58, 138, .05);
+}
+
+/* 한지 바탕의 두 겹 그라데이션 대신 연한 남색 한 색 */
+body { background: var(--bg); }
+
+/* 머리글 — 첫 줄 제목 하나 */
+.topbar { background: var(--bg); }
+.topbar h1 { font-size: 21px; letter-spacing: -.02em; }
+
+/* 오늘의 한자 카드 */
+.hero { background: var(--acc); }
+.hero .go { color: var(--acc-deep); }
+.hero .bigchar { color: rgba(255, 255, 255, .92); }
+.stat { border: 1px solid var(--navy-border); box-shadow: none; }
+.stat b { color: var(--acc-deep); }
+.sec h3 { font-size: 16px; }
+.sec .link { color: var(--acc-deep); }
+
+/* 여백 넉넉한 카드 리스트 */
+.step, .storycard, .gamecard, .card { border: 1px solid var(--navy-border); box-shadow: var(--shadow); }
+.step .no { background: var(--acc-soft); color: var(--acc-deep); }
+.card.pad.center, .card.pad { border-color: var(--navy-border); }
+
+/* 선생님(원장님 전용) 서랍 */
+.dsec h4 { color: var(--muted); }
+.ditem { border: 1px solid var(--navy-border); background: var(--card); }
+.ditem span { color: var(--acc-deep); }
+
+/* 남은 황토 조각 — 머리글 띠·트랙 전환 바 */
+.top { background: var(--acc-deep); box-shadow: none; }
+.tbar { background: var(--acc-soft); }
+.tb.on { background: #fff; box-shadow: var(--shadow-sm); }
+.tb.on b { color: var(--acc-deep); }
+.dbtn2, .dchip { border: 1px solid var(--navy-border); }

@@ -429,7 +429,7 @@
       var otherN = C.list({ cap: set.cap, theme: set.theme, kind: other }).length;
       afterGrid += '<div class="card pad row" style="margin-top:10px;gap:8px"><span class="small grow" style="word-break:keep-all">이 조건의 ' +
         (other === "derived" ? "파생 한자" : "기본자") + " <b>" + otherN + "자</b>도 있어요.</span>" +
-        '<button class="btn sm soft" data-act="kind" data-v="' + other + '">' + (other === "derived" ? "파생 한자" : "기본자") + " 보기 ›</button></div>";
+        '<button class="btn sm soft" data-act="kind" data-v="' + other + '">' + (other === "derived" ? "파생 한자" : "기본자") + " 보기</button></div>";
     }
 
     var steps = [
@@ -443,7 +443,7 @@
         '<span class="no">' + s.no + "</span>" +
         '<span class="nm">' + s.nm + "</span>" +
         '<span class="ds">' + s.ds + "</span>" +
-        '<span class="arw">›</span></button>';
+        '</button>';
     }).join("");
 
     app.innerHTML =
@@ -454,7 +454,7 @@
       '<div class="htxt"><div class="pick">오늘의 한자</div>' +
       "<h2>" + esc(next ? next.c + " · " + next.hun + " " + next.eum : "한자 여행을 시작해요") + "</h2>" +
       "<p>" + esc(next ? (next.kind === "basic" ? "이 글자가 어디서 왔는지부터 볼까요?" : "부품의 뜻과 소리로 풀어 봐요.") : "") + "</p></div>" +
-      '<button class="go" data-act="goto" data-go="' + (next ? "#/char/" + next.c : "#/") + '">이어서 ›</button>' +
+      '<button class="go" data-act="goto" data-go="' + (next ? "#/char/" + next.c : "#/") + '">이어서</button>' +
       '<span class="bigchar">' + (next ? next.c : "漢") + "</span>" +
       "</div>" +
 
@@ -475,7 +475,7 @@
       '<div class="' + (set.kind === "like" ? "dictgrid" : "chars") + '" id="charGrid">' + cards + "</div>" + afterGrid +
 
       '<div class="sec"><div><h3>신기한 한자 이야기</h3></div>' +
-      '<button class="link" data-act="goto" data-go="#/stories">모두 보기 ›</button></div>' +
+      '<button class="link" data-act="goto" data-go="#/stories">모두 보기</button></div>' +
       (story ? '<button class="storycard" data-act="goto" data-go="#/stories">' +
         '<span class="tag">' + esc(story.tag) + " 이야기</span>" +
         "<h4>" + esc(story.title) + "</h4><p>" + esc(story.body.slice(0, 78)) + "…</p></button>" : "") +
@@ -487,13 +487,13 @@
       "</div>" +
 
       '<div class="sec"><div><h3>복습</h3></div>' +
-      '<button class="link" data-act="goto" data-go="#/review">복습 노트 ›</button></div>' +
+      '<button class="link" data-act="goto" data-go="#/review">복습 노트</button></div>' +
       (stats.due && !stats.startDone
         ? '<button class="card pad row" data-act="reviewstart" style="width:100%;gap:10px;text-align:left;margin-bottom:8px">' +
           '<span class="grow"><b>🔁 오늘의 누적 오답 복습</b>' +
           '<span class="tiny muted" style="display:block;margin-top:2px">복습 예정 ' + stats.due + '개 · 먼저 콜고 학습으로' +
           (stats.archived ? ' · 이전 학년 보관 ' + stats.archived + '개' : '') + '</span></span>' +
-          '<span class="arw" style="font-size:16px;color:#C9B79E">›</span></button>'
+          '</button>'
         : "") +
       '<div class="card pad small muted">오늘 다시 만날 글자 <b>' + stats.due + "개</b> · 틀린 글자 <b>" + stats.wrong + "</b>개</div>" +
 
@@ -601,7 +601,7 @@
       '<div class="taxmeta"><span>글자 <b>' + n + "자</b></span></div>" +
       ((S.settings().group || "nature") === "nature" ? calendarStrip() : "") +
       '<div id="taxSections">' + themeSections(opts, hzCard) + "</div>" +
-      '<div class="foot"><button class="link" data-act="goto" data-go="#/learn">5단계 학습 루프 ›</button>' +
+      '<div class="foot"><button class="link" data-act="goto" data-go="#/learn">5단계 학습 루프</button>' +
       '<button class="link" data-act="goto" data-go="#/trial">🧪 체험 등록</button>' +
       '<button class="link" data-act="reset">기록 지우기</button></div>' +
       "</div>";
@@ -639,7 +639,7 @@
           '<span class="kch">' + r.c + "</span>" +
           '<span class="khe">' + esc(r.h + " " + r.e) + "</span></button>";
       }) +
-      '<div class="foot"><button class="link" data-act="goto" data-go="#/learn">5단계 학습 루프 ›</button></div>' +
+      '<div class="foot"><button class="link" data-act="goto" data-go="#/learn">5단계 학습 루프</button></div>' +
       "</div>";
   }
   function viewHome() {
@@ -660,17 +660,17 @@
       '<div class="dsec"><h4>학습 도구</h4><div class="dlist">' +
       [['#/quiz/combo', '🧩 부수 조합식'], ['#/quiz/words', '📚 한자어 확장'], ['#/quiz/context', '📝 문맥 빈칸'],
         ['#/games', '🎮 썰과 게임'], ['#/stories', '✨ 신기한 한자 이야기'], ['#/review', '🔁 복습 노트'], ['#/learn', '5단계 학습 루프']].map(function (x) {
-        return '<button class="ditem" data-act="goto" data-go="' + x[0] + '">' + x[1] + "<span>›</span></button>";
+        return '<button class="ditem" data-act="goto" data-go="' + x[0] + '">' + x[1] + "</button>";
       }).join("") + "</div></div>" +
       '<div class="dsec"><h4>글자 보기</h4><div class="drow">' +
       '<button class="dbtn2' + ((s.font || "serif") === "serif" ? " on" : "") + '" data-act="font" data-v="serif">✒️ 명조(붓글씨)</button>' +
       '<button class="dbtn2' + (s.font === "gothic" ? " on" : "") + '" data-act="font" data-v="gothic">🖥️ 고딕</button></div></div>' +
       '<div class="dsec"><h4>인쇄</h4><div class="dlist">' +
-      '<button class="ditem" data-act="goto" data-go="#/print">🖨️ 지금 주제 단어장 인쇄<span>›</span></button></div></div>' +
+      '<button class="ditem" data-act="goto" data-go="#/print">🖨️ 지금 주제 단어장 인쇄</button></div></div>' +
       '<div class="dsec"><h4>처음 오셨나요?</h4><div class="dlist">' +
-      '<button class="ditem" data-act="goto" data-go="#/trial">🧪 체험 등록 (이름·학교·번호)<span>›</span></button></div></div>' +
+      '<button class="ditem" data-act="goto" data-go="#/trial">🧪 체험 등록 (이름·학교·번호)</button></div></div>' +
       '<div class="dsec boss"><h4>원장님 전용</h4>' +
-      '<button class="ditem" data-act="goto" data-go="#/pins">📌 2급 글자 항상 노출 설정 <span>' + Object.keys(s.pins || {}).length + '개 ›</span></button>' +
+      '<button class="ditem" data-act="goto" data-go="#/pins">📌 2급 글자 항상 노출 설정 <span>' + Object.keys(s.pins || {}).length + '개</span></button>' +
       '<p class="dtip">핀을 꽂은 2급 글자는 [2급] 단추를 누르지 않아도 기본 화면에 늘 나옵니다.</p></div>';
   }
   function ensureDrawer() {
@@ -725,7 +725,7 @@
       '<div class="hhead"><b>✋ 선생님, 여기까지 봤어요</b><button class="dclose" data-act="hclose" aria-label="닫기">✕</button></div>' +
       '<p class="htip">막힌 곳을 누르면 선생님 화면에 바로 표시됩니다.</p>' +
       '<div class="hlist">' + [["help", "이 글자가 이해가 안 돼요"], ["more", "한자어를 더 설명해 주세요"], ["check", "제가 읽은 게 맞는지 봐 주세요"]]
-        .map(function (x) { return '<button class="hitem" data-act="handpick" data-v="' + x[0] + '">' + x[1] + "<span>›</span></button>"; }).join("") + "</div>" +
+        .map(function (x) { return '<button class="hitem" data-act="handpick" data-v="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>" +
       '<button class="btn soft wide" data-act="hclose">닫기</button></div>';
   }
   function openHand() {
@@ -921,7 +921,7 @@
     var nextChips = kids.length
       ? '<div class="nextrow"><span class="lab">여기서 또 뻗는 글자</span>' + kids.map(function (k) {
         var g = C.glossOf(k.c);
-        return '<button class="chip acc" data-act="char" data-c="' + k.c + '">' + k.c + " " + esc(g[0] + " " + g[1]) + " ›</button>";
+        return '<button class="chip acc" data-act="char" data-c="' + k.c + '">' + k.c + " " + esc(g[0] + " " + g[1]) + "</button>";
       }).join("") + "</div>"
       : "";
     /* 썰 옆 졸라맨 낙서 — 탄생 스토리·이렇게 외우면 안 잊는다에 어울리는 장면(SVG) */
@@ -945,11 +945,11 @@
       (e.tip ? '<p class="ptip">💡 ' + esc(e.tip) + "</p>" : "") +
       (ws.length ? '<div class="whead"><div><h3>이 글자가 들어간 한자어</h3></div>' + wordToggleHTML() + "</div>" + wordListHTML(ws) : "") +
       (ws.length ? '<div class="flowrow"><span class="lab">배운 한자어로</span>' +
-        '<button class="flowbtn" data-act="goto" data-go="#/game/match?c=' + encodeURIComponent(c) + '">🀄 한자어 한짝 ›</button></div>' : "") +
+        '<button class="flowbtn" data-act="goto" data-go="#/game/match?c=' + encodeURIComponent(c) + '">🀄 한자어 한짝</button></div>' : "") +
       nextChips +
       '<div class="prow">' +
       '<button class="btn sm' + (learned ? " ok" : " soft") + '" data-act="learn" data-c="' + e.c + '">' + (learned ? "✓ 익힘" : "익혔어요") + "</button>" +
-      (isBranch ? '<button class="btn primary sm" data-act="char" data-c="' + e.c + '">이 글자 배우기 ›</button>' : "") +
+      (isBranch ? '<button class="btn primary sm" data-act="char" data-c="' + e.c + '">이 글자 배우기</button>' : "") +
       "</div></div>";
   }
 
@@ -994,7 +994,7 @@
     /* 학습 동선(2026-12-07 원장님 #34565) — 마인드맵을 본 뒤 그 글자들로 바로 부수 합체 연습 */
     var flow = hub.length
       ? '<div class="flowrow map"><span class="lab">방금 본 ' + (hub.length > 1 ? hub.length + "글자" : "글자") + "로</span>" +
-        '<button class="flowbtn" data-act="goto" data-go="#/game/combo?c=' + encodeURIComponent(c) + '">🧩 부수 합체 연습 ›</button></div>'
+        '<button class="flowbtn" data-act="goto" data-go="#/game/combo?c=' + encodeURIComponent(c) + '">🧩 부수 합체 연습</button></div>'
       : "";
     app.innerHTML =
       topbar(e.c + " " + e.hun + " " + e.eum, { back: true }) +
@@ -1011,7 +1011,7 @@
 
       (hub.length ? mindmapHTML(c) : "") +
       flow +
-      (!hub.length && parent ? '<button class="upnote" data-act="char" data-c="' + parent + '">🧩 <b>' + parent + "</b>에서 뻗어 나온 글자예요 · " + parent + " 지도 보기 ›</button>" : "") +
+      (!hub.length && parent ? '<button class="upnote" data-act="char" data-c="' + parent + '">🧩 <b>' + parent + "</b>에서 뻗어 나온 글자예요 · " + parent + " 지도 보기</button>" : "") +
       wordMapHTML(c) +
       panelHTML(ui.branch || c) +
       "</div>";
@@ -1057,7 +1057,7 @@
       fb = '<div class="fb qfb ' + (ok ? "ok" : "no") + '"><b>' + (ok ? "✅ 정답! " : "정답은 ") + qq.char + " (" + qq.hunEum + ")" + "</b>" +
         esc(qq.formula) + " = " + qq.char + " · " + esc(qq.story || "") +
         (qq.tip ? '<div style="margin-top:4px;font-weight:800">💡 ' + esc(qq.tip) + "</div>" : "") +
-        '<div class="row" style="margin-top:8px"><button class="btn sm soft" data-act="char" data-c="' + qq.char + '">' + qq.char + " 카드 보기 ›</button></div>" +
+        '<div class="row" style="margin-top:8px"><button class="btn sm soft" data-act="char" data-c="' + qq.char + '">' + qq.char + " 카드 보기</button></div>" +
         quizAutoHtml() + "</div>";
     }
     var hint = "";
@@ -1082,7 +1082,7 @@
       hint +
       (holding ? holdHtml() : '<div class="opts">' + opts + "</div>") +
       '<div class="qfoot">' +
-      (q.answered ? '<button class="btn primary lg grow" data-act="combonext">' + (q.i + 1 >= q.total ? "결과 보기" : "다음 문제 ›") + "</button>" : "") +
+      (q.answered ? '<button class="btn primary lg grow" data-act="combonext">' + (q.i + 1 >= q.total ? "결과 보기" : "다음 문제") + "</button>" : "") +
       "</div>" +
       "</div>";
   }
@@ -1157,7 +1157,7 @@
       '<p class="tiny muted center" style="margin:-2px 0 8px">' + (unplaced.length ? "남은 한자어 " + unplaced.length + "개" : "") + "</p>" +
       '<div class="gslot">' + slots + "</div>" + fb +
       '<div class="qfoot">' +
-      (cur.answered ? '<button class="btn primary lg grow" data-act="wordsnext">' + (q.i + 1 >= q.total ? "결과 보기" : "다음 ›") + "</button>" : "") +
+      (cur.answered ? '<button class="btn primary lg grow" data-act="wordsnext">' + (q.i + 1 >= q.total ? "결과 보기" : "다음") + "</button>" : "") +
       "</div>" +
       "</div>";
   }
@@ -1220,7 +1220,7 @@
       '<p class="qtext">소리는 같은데 한자가 다른 말 — 문맥에 맞는 쪽을 고르세요</p>' +
       fb +
       (holding ? holdHtml("문맥에 맞는 쪽을 고르는 문제예요.") : '<div class="ctxopts">' + opts + "</div>") +
-      '<div class="qfoot">' + (q.answered ? '<button class="btn primary lg grow" data-act="ctxnext">' + (q.i + 1 >= q.total ? "결과 보기" : "다음 ›") + "</button>" : "") +
+      '<div class="qfoot">' + (q.answered ? '<button class="btn primary lg grow" data-act="ctxnext">' + (q.i + 1 >= q.total ? "결과 보기" : "다음") + "</button>" : "") +
       "</div>" +
       "</div>";
   }
@@ -1243,11 +1243,11 @@
       return '<div class="sitem"><div class="st"><span class="sc">' + s.char + "</span>" +
         "<h4>" + esc(s.title) + '</h4><span class="tag">' + esc(s.tag) + "</span></div>" +
         "<p>" + esc(s.body) + "</p>" +
-        (has ? '<div class="row" style="margin-top:8px"><button class="btn sm soft" data-act="char" data-c="' + s.tag + '">' + s.tag + " 글자 보기 ›</button></div>" : "") + "</div>";
+        (has ? '<div class="row" style="margin-top:8px"><button class="btn sm soft" data-act="char" data-c="' + s.tag + '">' + s.tag + " 글자 보기</button></div>" : "") + "</div>";
     }).join("");
     app.innerHTML = topbar("신기한 한자 이야기", { back: true }) +
       '<div class="shell"><div class="storylist">' + storyList + "</div>" +
-      '<div class="row" style="margin-top:14px"><button class="btn primary grow" data-act="goto" data-go="#/game/combo">게임으로 이어가기 ›</button></div></div>';
+      '<div class="row" style="margin-top:14px"><button class="btn primary grow" data-act="goto" data-go="#/game/combo">게임으로 이어가기</button></div></div>';
   }
   function viewGames() {
     app.innerHTML = topbar("⑤ 게임", { back: true }) +
@@ -1258,7 +1258,7 @@
       '<button class="gamecard" data-act="goto" data-go="#/game/match"><div class="ic">🀄</div><h4>한자어 한짝</h4><p>왼쪽 한자어 ↔ 오른쪽 뜻을 선으로 잇기</p></button>' +
       "</div>" +
       '<div class="sec"><div><h3>이야기 카드</h3><p>게임 사이 한 장씩</p></div>' +
-      '<button class="link" data-act="goto" data-go="#/stories">모두 보기 ›</button></div>' +
+      '<button class="link" data-act="goto" data-go="#/stories">모두 보기</button></div>' +
       '<button class="storycard" data-act="goto" data-go="#/stories"><span class="tag">오늘의 썰</span><h4>' + esc(C.stories()[0].title) + "</h4><p>" + esc(C.stories()[0].body.slice(0, 76)) + "…</p></button>" +
       "</div>";
   }
@@ -1323,7 +1323,7 @@
       '<span class="lc">' + esc(c) + "</span>" +
       '<span class="lhe">' + esc(hun + " " + eum) + "</span>" +
       spkPair(c) + (en ? '<span class="len">' + enBlock(en) + "</span>" : "") +
-      (e ? '<button class="btn sm soft lbtn" data-act="char" data-c="' + esc(c) + '">카드 ›</button>' : "") +
+      (e ? '<button class="btn sm soft lbtn" data-act="char" data-c="' + esc(c) + '">카드</button>' : "") +
       "</div>";
   }
   function dictList(kind) {
@@ -1332,13 +1332,13 @@
         return '<button class="dictrow" data-act="goto" data-go="#/dict/trap/' + t.id + '">' +
           '<span class="dh">' + esc(t.word) + "</span>" +
           '<span class="dtx"><b>' + esc(t.read) + (t.guess ? ' <s>' + esc(t.guess) + "</s>" : "") + "</b><i>" + esc(t.mean) + "</i></span>" +
-          '<span class="arw">›</span></button>';
+          '</button>';
       }).join("");
       var mu = C.multiSenses().map(function (m) {
         return '<button class="dictrow" data-act="goto" data-go="#/dict/trap/' + m.id + '">' +
           '<span class="dh">' + esc(m.c) + "</span>" +
           '<span class="dtx"><b>' + esc(m.hun) + " · " + esc(m.hun2) + "</b><i>두 가지 뜻으로 쓰는 글자</i></span>" +
-          '<span class="arw">›</span></button>';
+          '</button>';
       }).join("");
       return '<div class="sec"><div><h3>잘못 쓰기 쉬운 한자어</h3><p>취소선은 흔히 틀리는 모양</p></div></div>' +
         '<div class="dictlist">' + tr + "</div>" +
@@ -1351,7 +1351,7 @@
           return '<button class="dictrow" data-act="goto" data-go="#/dict/like/' + g.id + '">' +
             '<span class="dh">' + g.chars.map(function (c) { return c[0]; }).join("") + "</span>" +
             '<span class="dtx"><b>' + esc(g.label) + "</b><i>" + esc(g.chars.map(function (c) { return c[1] + " " + c[2]; }).join(" · ")) + "</i></span>" +
-            '<span class="arw">›</span></button>';
+            '</button>';
         }).join("") + "</div>";
     }
     if (kind === "head") {
@@ -1367,7 +1367,7 @@
         return '<button class="dictrow" data-act="goto" data-go="#/dict/pack/' + encodeURIComponent(p.id) + '">' +
           '<span class="dic">' + esc(p.icon || "漢") + '</span>' +
           '<span class="dtx"><b>' + esc(p.label) + '</b><i>' + esc(p.desc) + '</i></span>' +
-          '<span class="dn">' + p.count + "자</span><span class=\"arw\">›</span></button>";
+          '<span class="dn">' + p.count + "자</span></button>";
       }).join("") + "</div>";
   }
   function dictDetail(kind, id) {
@@ -1377,7 +1377,7 @@
       return '<div class="sec"><div><h3>' + esc(g.label) + '</h3><p>' + esc(g.src || "원장님 정리 자료") + '</p></div></div>' +
         '<div class="lrow">' + g.chars.map(function (c) { return bigChar(c[0], c[1], c[2]); }).join("") + "</div>" +
         '<div class="card pad whybox" style="margin-top:12px"><div class="slab">어디가 다른가</div><p>' + esc(g.why) + "</p></div>" +
-        '<div class="row" style="margin-top:12px"><button class="btn soft grow" data-act="goto" data-go="#/dict/like">다른 묶음 보기 ›</button></div>';
+        '<div class="row" style="margin-top:12px"><button class="btn soft grow" data-act="goto" data-go="#/dict/like">다른 묶음 보기</button></div>';
     }
     if (kind === "trap") {
       var t = C.trap(id), m = null;
@@ -1387,8 +1387,8 @@
         return '<div class="sec"><div><h3>' + esc(m.c) + " · " + esc(m.hun) + '</h3><p>' + esc(m.src || "원장님 정리 자료") + '</p></div></div>' +
           '<div class="traphead"><span class="tw">' + esc(m.c) + '</span><span class="tr">' + esc(m.hun) + " / " + esc(m.hun2) + "</span>" + spkPair(m.c) + "</div>" +
           '<div class="card pad whybox" style="margin-top:12px"><div class="slab">왜 두 뜻인가</div><p>' + esc(m.why) + "</p></div>" +
-          (C.entry(m.c) ? '<div class="row" style="margin-top:12px"><button class="btn soft grow" data-act="char" data-c="' + esc(m.c) + '">' + esc(m.c) + ' 글자 카드 ›</button></div>' : "") +
-          '<div class="row" style="margin-top:8px"><button class="btn soft grow" data-act="goto" data-go="#/dict/trap">다른 말 보기 ›</button></div>';
+          (C.entry(m.c) ? '<div class="row" style="margin-top:12px"><button class="btn soft grow" data-act="char" data-c="' + esc(m.c) + '">' + esc(m.c) + ' 글자 카드</button></div>' : "") +
+          '<div class="row" style="margin-top:8px"><button class="btn soft grow" data-act="goto" data-go="#/dict/trap">다른 말 보기</button></div>';
       }
       if (!t) return dictList("trap");
       return '<div class="sec"><div><h3>' + esc(t.mean) + '</h3><p>' + esc(t.src || "원장님 정리 자료") + '</p></div></div>' +
@@ -1398,9 +1398,9 @@
         '<div class="row wrap" style="gap:5px;margin-top:8px">' + (t.chars || []).map(function (c) {
           var e = C.entry(c[0]);
           var chip = '<span class="chip">' + esc(c[0]) + " " + esc(c[1] + " " + c[2]) + "</span>";
-          return e ? '<button class="chip acc" data-act="char" data-c="' + esc(c[0]) + '">' + esc(c[0]) + " " + esc(c[1] + " " + c[2]) + " ›</button>" : chip;
+          return e ? '<button class="chip acc" data-act="char" data-c="' + esc(c[0]) + '">' + esc(c[0]) + " " + esc(c[1] + " " + c[2]) + "</button>" : chip;
         }).join("") + "</div></div>" +
-        '<div class="row" style="margin-top:12px"><button class="btn soft grow" data-act="goto" data-go="#/dict/trap">다른 말 보기 ›</button></div>';
+        '<div class="row" style="margin-top:12px"><button class="btn soft grow" data-act="goto" data-go="#/dict/trap">다른 말 보기</button></div>';
     }
     if (kind === "head") {
       var h = C.soundhead(id);
@@ -1417,7 +1417,7 @@
                 : '<span class="hchip">' + inner + "</span>";
             }).join("") + "</div></div>";
         }).join("") +
-        '<div class="row" style="margin-top:12px"><button class="btn soft grow" data-act="goto" data-go="#/dict/head">다른 낱자 보기 ›</button></div>';
+        '<div class="row" style="margin-top:12px"><button class="btn soft grow" data-act="goto" data-go="#/dict/head">다른 낱자 보기</button></div>';
     }
     var p = C.pack(id);
     if (!p) return dictList("pack");
@@ -1434,12 +1434,12 @@
     if (ui.packPick) {
       var note2 = C.noteOf(ui.packPick, p.notes), e2 = C.entry(ui.packPick);
       info = '<div class="packinfo"><b>' + esc(ui.packPick) + '</b><span>' + (note2[0] ? esc(note2[0] + " " + note2[1]) : "훈음이 아직 없어요") + "</span>" +
-        spkPair(ui.packPick) + (e2 ? '<button class="btn sm soft" data-act="char" data-c="' + esc(ui.packPick) + '">글자 카드 ›</button>' : "") + "</div>";
+        spkPair(ui.packPick) + (e2 ? '<button class="btn sm soft" data-act="char" data-c="' + esc(ui.packPick) + '">글자 카드</button>' : "") + "</div>";
     }
     return '<div class="sec"><div><h3>' + esc(p.icon) + " " + esc(p.label) + '</h3><p>' + esc(p.desc) + " · " + p.count + "자</p></div></div>" +
       '<div class="packgrid">' + cells + "</div>" + info +
       '' +
-      '<div class="row" style="margin-top:12px"><button class="btn soft grow" data-act="goto" data-go="#/dict/pack">다른 판 보기 ›</button></div>';
+      '<div class="row" style="margin-top:12px"><button class="btn soft grow" data-act="goto" data-go="#/dict/pack">다른 판 보기</button></div>';
   }
   function viewDict(kind, id) {
     kind = kind || "like";
@@ -1502,12 +1502,12 @@
       (st.todayWrong && !st.finalDone
         ? '<button class="card pad row" data-act="goto" data-go="#/quiz/combo" style="width:100%;gap:10px;text-align:left">' +
           '<span class="grow"><b>🎯 오늘 틀린 글자 ' + st.todayWrong + '개</b>' +
-          '</span><span class="arw" style="font-size:16px">›</span></button>'
+          '</span></button>'
         : "") +
       reviewSettingsCard() +
       '<div class="sec"><div><h3>' + (st.startDone ? '오늘 누적오답 완료' : '오늘 다시 만날 글자') + '</h3><p>' +
       (set.grade ? '학기 ' + esc(C.stageName(set.grade, set.semester)) : '') + '</p></div>' +
-      (st.due && !st.startDone ? '<button class="link" data-act="reviewstart">지금 복습 시작 ›</button>' : '') + '</div>' +
+      (st.due && !st.startDone ? '<button class="link" data-act="reviewstart">지금 복습 시작</button>' : '') + '</div>' +
       '<div class="chars">' + dueHTML + "</div>" +
       (wrong.length ? '<div class="sec"><div><h3>틀린 글자</h3><p>많이 틀린 순서</p></div></div><div class="chars">' +
         wrong.slice(0, 12).map(function (w) {
@@ -1515,7 +1515,7 @@
           return '<button class="charcard" data-act="char" data-c="' + w.c + '"><span class="gg">' + w.n + "회</span>" +
             '<div class="ch">' + w.c + "</div><div class=\"he\">" + esc(e ? e.hun + " " + e.eum : "") + "</div></button>";
         }).join("") + "</div>" : "") +
-      '<div class="row" style="margin-top:16px"><button class="btn primary grow" data-act="goto" data-go="#/quiz/combo">조합식으로 복습 ›</button></div>' +
+      '<div class="row" style="margin-top:16px"><button class="btn primary grow" data-act="goto" data-go="#/quiz/combo">조합식으로 복습</button></div>' +
       "</div>";
   }
 
@@ -1595,7 +1595,7 @@
       '<div class="rlist">' + rows + more + '</div>' +
       '</div>' +
       '<div class="row" style="flex-direction:column;gap:8px">' +
-      '<button class="btn primary lg grow" data-act="reviewbegin" style="width:100%">' + (isStart ? "누적 오답 복습 시작" : "마무리 테스트 시작") + ' ›</button>' +
+      '<button class="btn primary lg grow" data-act="reviewbegin" style="width:100%">' + (isStart ? "누적 오답 복습 시작" : "마무리 테스트 시작") + '</button>' +
       '<button class="btn" data-act="reviewskip" style="width:100%">' + (isStart ? "오늘은 건너뛰기" : "건너뛰기") + '</button>' +
       '</div></div>';
     window.scrollTo(0, 0);
@@ -1640,7 +1640,7 @@
       fb +
       (holding ? holdHtml("이 글자의 훈음을 고르는 문제예요.") : '<div class="opts">' + opts + "</div>") +
       '<div class="qfoot">' + (r.answered ? '<button class="btn primary lg grow" data-act="reviewnext">' +
-        (r.i + 1 >= r.total ? "결과 보기" : "다음 글자 ›") + "</button>" : "") + "</div>" +
+        (r.i + 1 >= r.total ? "결과 보기" : "다음 글자") + "</button>" : "") + "</div>" +
       '<p class="tiny muted center" style="margin-top:10px">' + (r.kind === "final" ? "오늘 틀린 글자를 다시 확인해요." : "복습 예정 글자를 다시 확인해요.") + "</p>" +
       '</div>';
     window.scrollTo(0, 0);
