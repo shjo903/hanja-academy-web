@@ -642,9 +642,174 @@
       '<div class="foot"><button class="link" data-act="goto" data-go="#/learn">5단계 학습 루프</button></div>' +
       "</div>";
   }
-  function viewHome() {
-    return (S.settings().track === "kid") ? viewKid() : viewDeep();
+  /* 2026-12-12 원장님 지시 — 학생 홈은 미니앱 스타일 한 줄 카드 (수학 앱과 같은 구성) */
+
+  /* ================================================================
+     🎨 미니앱 스타일 홈 — 한 줄 카드 · 계층 드릴다운 (2026-12-12 원장님 지시)
+       수학 앱(work/academy-web)과 같은 구성:
+         머리 ≡ … [漢] 한자끝판왕 … ⋯ / {이름}의 오늘의 학습 / [− 전체 +] 급수 스테퍼 /
+         한 줄 카드 메뉴 → 주제 → 글자,  [나가기]는 직전 카테고리로
+       글자 학습 화면(스토리·사방 확장 퍼즐·조합식·한자어·퀴즈)은 그대로 둔다.
+     ================================================================ */
+  var MINI_CAPS = ["all", 8, 7, 6, 5, 4, 3];
+
+  function miniState() {
+    if (!ui.home || typeof ui.home !== "object") ui.home = { lv: "", theme: "" };
+    return ui.home;
   }
+  function miniGo(lv, theme) {
+    var h = miniState();
+    h.lv = lv || ""; h.theme = theme || "";
+    render();
+    try { window.scrollTo(0, 0); } catch (e) { }
+  }
+  function miniName() {
+    var n = String((S.settings() || {}).name || "").trim();
+    return n || "";
+  }
+  function miniDueCount() {
+    try { return S.dueList().length; } catch (e) { return 0; }
+  }
+  /* 머리글 — ≡ 왼쪽 · [漢] 한자끝판왕 가운데 · ⋯ 오른쪽 */
+  function miniTop() {
+    return '<header class="top mtop">' +
+      '<button class="mtool" data-act="drawer" type="button" aria-label="메뉴 열기" title="오늘 — 학습 트랙 · 급수 · 복습">≡</button>' +
+      '<div class="brand"><div class="mark">漢</div><div class="unit">한자끝판왕</div></div>' +
+      '<button class="mtool" data-act="more" type="button" aria-label="더 보기" title="내 정보 — 글꼴 · 인쇄 · 도움말 · 선생님 호출">⋯</button>' +
+      '</header>';
+  }
+  function miniRow(o) {
+    var tag = o.tag || "button";
+    return "<" + tag + ' class="mrow' + (o.cls ? " " + o.cls : "") + '" ' + (o.attr || "") +
+      (tag === "button" ? ' type="button"' : "") + (o.style ? ' style="' + o.style + '"' : "") + ">" +
+      '<span class="ic' + (o.ic2 ? " " + o.ic2 : "") + '">' + (o.icon || "📘") + "</span>" +
+      '<span class="mt"><b>' + o.title + "</b>" +
+      (o.desc ? '<span class="md">' + o.desc + "</span>" : "") + "</span>" +
+      (o.extra || "") +
+      "</" + tag + ">";
+  }
+  function miniCrumb(parts) {
+    return parts.filter(function (p) { return p; }).map(function (p, i, arr) {
+      return i === arr.length - 1 ? '<span class="cur">' + esc(p) + "</span>" : esc(p);
+    }).join('<span class="sep">·</span>');
+  }
+  /* ② 급수 스테퍼 [− 전체 +] */
+  function miniGradeStep() {
+    var cap = String(capValue() == null || capValue() === "" ? "all" : capValue());
+    var i = MINI_CAPS.map(String).indexOf(cap);
+    if (i < 0) i = 0;
+    return '<div id="termStep"><div class="termstep">' +
+      '<button class="tsb" data-act="grade" data-v="' + (i <= 0 ? "all" : MINI_CAPS[i - 1]) + '" type="button"' +
+        (i <= 0 ? " disabled" : "") + ' aria-label="쉬운 급수로">−</button>' +
+      '<div class="tsv"><b>' + esc(cap === "all" ? "전체" : cap + "급") + '</b></div>' +
+      '<button class="tsb" data-act="grade" data-v="' + (i >= MINI_CAPS.length - 1 ? MINI_CAPS[i] : MINI_CAPS[i + 1]) + '" type="button"' +
+        (i >= MINI_CAPS.length - 1 ? " disabled" : "") + ' aria-label="더 높은 급수로">+</button>' +
+      "</div></div>";
+  }
+  /* ① 환영 카드 */
+  function miniWelcome() {
+    var name = miniName();
+    var due = miniDueCount();
+    var track = (S.settings().track || "deep") === "kid" ? "초등 입문" : "심화";
+    function flow(label, sub, on, act) {
+      return '<button class="fb' + (on ? " on" : "") + '" type="button" data-act="' + act + '">' +
+        "<b>" + label + "</b><small>" + sub + "</small></button>";
+    }
+    var title = name ? esc(name) + "의 오늘의 학습" : "오늘의 학습";
+    var hello = name ? "안녕 " + esc(name) + "! 오늘도 한자어 읽는 힘을 키워 보자~ 화이팅"
+                     : "안녕하세요! 오늘도 한자어 읽는 힘을 키워 보자~ 화이팅";
+    return '<div id="welcomeCard"><div class="wcard">' +
+      '<div class="wc-h"><span class="wc-ic">🌱</span><b>' + title + "</b></div>" +
+      '<div class="wc-hello">' + hello + "</div>" +
+      '<div class="wc-flow">' +
+        flow("누적오답", due ? due + "자" : "없음", due > 0, "reviewstart") +
+        '<span class="fa">→</span>' +
+        flow("본학습", track + " 글자", true, "mini-chars") +
+        '<span class="fa">→</span>' +
+        flow("게임", "썰과 게임", false, "goto") +
+      "</div></div></div>";
+  }
+  /* ③ 홈 뿌리 */
+  function miniHomeHTML() {
+    var h = miniState();
+    var o = taxOpts({ cap: "all" });
+    var secs = TAX.sections(taxOpts({ cap: capValue() }));
+    var nChar = 0;
+    secs.forEach(function (s) { nChar += s.chars.length; });
+    var due = miniDueCount();
+    var track = (S.settings().track || "deep") === "kid" ? "🧸 초등 입문" : "📚 심화";
+    var body = "";
+    if (!h.lv) {
+      body = miniRow({ attr: 'data-act="mini-track"', icon: "🧸", title: "학습 트랙",
+          desc: esc(track) + " · 누르면 바꿀 수 있어요" }) +
+        miniRow({ attr: 'data-act="mini-themes"', icon: "🗂️", title: "주제별 글자",
+          desc: secs.length + "주제 · " + nChar + "자 · " + esc(capLabel()) }) +
+        '<div style="height:4px"></div>' +
+        miniRow({ attr: 'data-act="reviewstart"', icon: "🔁", title: "복습 노트",
+          desc: due ? "오늘 복습 " + due + "자 · 1·3·7·14일" : "오늘 복습할 글자가 없어요" }) +
+        miniRow({ attr: 'data-act="goto" data-go="#/learn"', icon: "🎴", title: "5단계 학습 루프",
+          desc: "글자 → 조합식 → 한자어 → 이야기 → 복습" }) +
+        miniRow({ attr: 'data-act="goto" data-go="#/games"', icon: "🎮", title: "썰과 게임",
+          desc: "짝맞추기 · 조합식 · 매치 게임" }) +
+        miniRow({ attr: 'data-act="goto" data-go="#/print"', icon: "🖨️", title: "단어장 인쇄",
+          desc: "지금 주제 글자·한자어를 종이로" });
+      return body;
+    }
+    if (h.lv === "track") {
+      body = miniRow({ cls: (S.settings().track || "deep") === "kid" ? "" : "off", attr: 'data-act="track" data-v="kid"',
+          icon: "🧸", title: "초등 입문",
+          desc: "그림으로 만나는 기본 글자" }) +
+        miniRow({ cls: (S.settings().track || "deep") === "deep" ? "" : "off", attr: 'data-act="track" data-v="deep"',
+          icon: "📚", title: "심화",
+          desc: "주제별 3급까지 · 한자어까지" });
+      return body;
+    }
+    if (h.lv === "themes") {
+      body = secs.map(function (sc) {
+        var t = sc.theme;
+        return miniRow({ attr: 'data-act="mini-theme" data-th="' + esc(t.id) + '"', icon: t.icon || "🗂️",
+          title: esc(t.label), desc: sc.chars.length + "자 · " + esc(TAX.group(t.g) ? TAX.group(t.g).label : "") });
+      }).join("") || '<div class="catemptybox"><div class="ceb-t">이 급수에는 아직 글자가 없습니다</div></div>';
+      return body;
+    }
+    if (h.lv === "chars") {
+      var theme = TAX.theme(h.theme);
+      var rows = (theme ? TAX.list(taxOpts({ theme: h.theme, cap: capValue() })) : []);
+      body = rows.map(function (r) {
+        return miniRow({ attr: 'data-act="char" data-c="' + esc(r.c) + '" data-th="' + esc(r.th) + '"',
+          icon: esc(r.c), ic2: "badge charbadge",
+          title: esc(r.h + " " + r.e) + " · " + esc(r.c),
+          desc: esc(TAX.gradeText(r.g)) + " · " + (Number(r.s) === 2 ? "확장" : "기본") +
+            " · 한자어 " + TAX.wordsOf(r.c).length + "개" });
+      }).join("") || '<div class="catemptybox"><div class="ceb-t">이 주제에는 아직 글자가 없습니다</div></div>';
+      return body;
+    }
+    return "";
+  }
+  function miniBar() {
+    var h = miniState();
+    if (!h.lv) return "";
+    var theme = TAX.theme(h.theme);
+    var name = h.lv === "track" ? "학습 트랙"
+      : h.lv === "themes" ? "주제별 글자"
+        : (theme ? theme.label : "글자");
+    return '<div id="pickBox"><div class="pickbar">' +
+      '<button class="btn ghost sm" id="pickBack" data-act="mini-back" type="button" title="한 단계 위로">나가기</button>' +
+      '<div class="pickcrumb">' + miniCrumb(["주제별 글자", (h.lv === "chars" ? name : "")]) + "</div>" +
+      '<span class="pickcnt" id="pickCnt"></span>' +
+      "</div></div>";
+  }
+  function viewMini() {
+    app.innerHTML = miniTop() +
+      '<div class="shell minihome">' +
+      miniWelcome() +
+      miniGradeStep() +
+      miniBar() +
+      '<div class="course-grid" id="courseGrid">' + miniHomeHTML() + "</div>" +
+      "</div>";
+  }
+
+  function viewHome() { return viewMini(); }
 
   /* ---------- 서랍(`=`) · 손바닥(✋) ---------- */
   function drawerHTML() {
@@ -688,7 +853,38 @@
   }
   function openDrawer() {
     var d = ensureDrawer();
-    d.innerHTML = '<div class="dpanel" role="dialog" aria-label="메뉴">' + drawerHTML() + "</div>";
+        d.innerHTML = '<div class="dpanel" role="dialog" aria-label="메뉴">' + drawerHTML() + "</div>";
+    d.classList.add("on");
+    d.setAttribute("aria-hidden", "false");
+    document.body.classList.add("locked");
+  }
+  /* ⋯ 더 보기 — 내 정보·글꼴·인쇄·도움말·선생님 호출 (2026-12-12) */
+  function moreHTML() {
+    var s = S.settings();
+    return '<div class="dhead"><b>내 정보</b><button class="dclose" data-act="dclose" aria-label="닫기">✕</button></div>' +
+      '<div class="dsec"><div class="macc-d"><b>' + esc(miniName() || "이 기기 학생") + '</b><span>' + esc(capLabel()) +
+        ' · ' + ((s.track || "deep") === "kid" ? "초등 입문" : "심화") +'</span></div></div>' +
+      '<div class="dsec"><h4>학습 도구</h4><div class="dlist">' +
+      [["#/learn", "🎴 5단계 학습 루프"], ["#/review", "🔁 복습 노트"], ["#/games", "🎮 썰과 게임"],
+        ["#/stories", "✨ 신기한 한자 이야기"], ["#/quiz/combo", "🧩 부수 조합식"], ["#/quiz/words", "📚 한자어 확장"],
+        ["#/quiz/context", "📝 문맥 빈칸"]].map(function (x) {
+        return '<button class="ditem" data-act="goto" data-go="' + x[0] + '">' + x[1] + "</button>";
+      }).join("") + "</div></div>" +
+      '<div class="dsec"><h4>글자 보기</h4><div class="drow">' +
+      '<button class="dbtn2' + ((s.font || "serif") === "serif" ? " on" : "") + '" data-act="font" data-v="serif">✒️ 명조(붓글씨)</button>' +
+      '<button class="dbtn2' + (s.font === "gothic" ? " on" : "") + '" data-act="font" data-v="gothic">🖥️ 고딕</button></div></div>' +
+      '<div class="dsec"><h4>도움말</h4><div class="dlist">' +
+      '<button class="ditem" data-act="help">? 도움말</button>' +
+      '<button class="ditem" data-act="goto" data-go="#/print">🖨️ 지금 주제 단어장 인쇄</button></div></div>' +
+      '<div class="dsec"><h4>선생님</h4><div class="dlist">' +
+      '<button class="ditem" data-act="hand">✋ 선생님 호출</button></div></div>' +
+      '<div class="dsec boss"><h4>원장님 전용</h4>' +
+      '<button class="ditem" data-act="goto" data-go="#/pins">📌 2급 글자 항상 노출 설정 <span>' + Object.keys(s.pins || {}).length + '개</span></button></div>';
+  }
+  function openMore() {
+    var d = ensureDrawer();
+    d.classList.remove("hand");
+    d.innerHTML = '<div class="dpanel" role="dialog" aria-label="더 보기">' + moreHTML() + "</div>";
     d.classList.add("on");
     d.setAttribute("aria-hidden", "false");
     document.body.classList.add("locked");
@@ -1866,6 +2062,18 @@
       case "goto": closeDrawer(); location.hash = el.getAttribute("data-go"); break;
       /* ---- 2026-12-08 3대 분류 화면 ---- */
       case "drawer": openDrawer(); break;
+      /* ---- 2026-12-12 미니 홈 ---- */
+      case "more": openMore(); break;
+      case "mini-track": miniGo("track"); break;
+      case "mini-themes": miniGo("themes"); break;
+      case "mini-chars": miniGo("themes"); break;
+      case "mini-theme": miniGo("chars", el.getAttribute("data-th") || ""); break;
+      case "mini-back": {
+        var mh = miniState();
+        if (mh.lv === "chars") miniGo("themes");
+        else miniGo("");
+        break;
+      }
       case "dclose": closeDrawer(); break;
       case "help": openHelp(); break;
       case "hand": openHand(); break;
