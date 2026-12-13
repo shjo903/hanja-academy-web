@@ -429,7 +429,7 @@ p{margin:0}
 /* 2026-12-14 원장님 지시 — "빈칸넣기 이중말고 테두리선 없이 면색깔만"
    빈칸(완성 칸)은 테두리·후광 없이 연한 면색 한 겹으로만. 선은 투명으로 두어 칸 크기는 그대로. */
 .fbox.blank{border-color:transparent;background:var(--acc-soft);box-shadow:none;color:var(--acc-deep);font-size:26px;font-family:var(--sans)}
-.fbox.blank.filled{background:var(--acc-tint);color:var(--ink);font-family:var(--serif);font-size:34px;animation:pop .35s ease}
+.fbox.blank.filled{background:var(--ok-soft);color:var(--ink);font-family:var(--serif);font-size:34px;animation:pop .35s ease}
 @keyframes pop{0%{transform:scale(.6);opacity:.2}60%{transform:scale(1.12)}100%{transform:scale(1)}}
 .fop{font-size:20px;font-weight:900;color:var(--muted)}
 .qtext{text-align:center;font-size:14px;font-weight:800;color:var(--ink2);padding:6px 12px 12px}
