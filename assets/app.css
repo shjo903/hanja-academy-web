@@ -426,8 +426,10 @@ p{margin:0}
   display:grid;place-items:center;font-family:var(--serif);font-size:34px;line-height:1;
   box-shadow:var(--shadow-sm);
 }
-.fbox.blank{border-style:dashed;border-color:var(--acc);background:var(--acc-tint);color:var(--muted);font-size:26px;font-family:var(--sans)}
-.fbox.blank.filled{border-style:solid;color:var(--ink);font-family:var(--serif);font-size:34px;animation:pop .35s ease}
+/* 2026-12-14 원장님 지시 — "빈칸넣기 이중말고 테두리선 없이 면색깔만"
+   빈칸(완성 칸)은 테두리·후광 없이 연한 면색 한 겹으로만. 선은 투명으로 두어 칸 크기는 그대로. */
+.fbox.blank{border-color:transparent;background:var(--acc-soft);box-shadow:none;color:var(--acc-deep);font-size:26px;font-family:var(--sans)}
+.fbox.blank.filled{background:var(--acc-tint);color:var(--ink);font-family:var(--serif);font-size:34px;animation:pop .35s ease}
 @keyframes pop{0%{transform:scale(.6);opacity:.2}60%{transform:scale(1.12)}100%{transform:scale(1)}}
 .fop{font-size:20px;font-weight:900;color:var(--muted)}
 .qtext{text-align:center;font-size:14px;font-weight:800;color:var(--ink2);padding:6px 12px 12px}
@@ -464,7 +466,8 @@ p{margin:0}
 .qfoot{display:flex;gap:8px;margin-top:12px}
 
 .sentence{font-size:17px;line-height:1.8;font-weight:800;padding:14px 8px 4px;text-align:center;letter-spacing:-.2px;word-break:keep-all}
-.sentence .bl{display:inline-block;min-width:2.2em;margin:0 3px;border-bottom:2px solid var(--acc);color:var(--acc-deep);text-align:center;font-family:var(--serif);font-size:1.15em;line-height:1.3}
+/* 2026-12-14 원장님 지시 — "빈칸넣기 이중말고 테두리선 없이 면색깔만": 문장 속 빈칸도 선 없이 면색만 */
+.sentence .bl{display:inline-block;min-width:2.2em;margin:0 3px;padding:0 6px;border:0;border-bottom:2px solid transparent;border-radius:8px;background:var(--acc-soft);color:var(--acc-deep);text-align:center;font-family:var(--serif);font-size:1.15em;line-height:1.3}
 .ctxopts{display:grid;gap:8px;margin-top:6px}
 .ctxopt{display:flex;align-items:center;gap:10px;padding:12px;border-radius:14px;background:#fff;border:2px solid var(--line);text-align:left}
 .ctxopt .h{font-family:var(--serif);font-size:22px;line-height:1.1}
