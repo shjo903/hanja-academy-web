@@ -1,0 +1,101 @@
+/* ==========================================================================
+   한자끝판왕 · 추구미 UI 규격 (2026-12-14 원장님 확정)
+   근거: #73967 · #74014("동그라미에 테두리선이 없고 연한 색깔로만 되어있잖아 저게 나의
+   추구미야") · #74022("네모빈칸등 모든것") · #74027("지문도") · #74032("안에 선이 하나더
+   있는게 많잖아 안쪽선만 없애면 네모가 큼직하고 깔끔") · #74077 · #74118(지문/답란 색 규칙)
+   영어·국어·수학·과사역에도 같은 규격을 적용한다.
+
+   원칙 1  테두리선 0 + 은은하고 연한 단색 면.
+           선지·보기 칩·빈칸 칸은 border 없이 연한 면색만으로 구분한다.
+   원칙 2  지문/답란 박스.
+           · 안에 빈칸·색 요소·그림이 하나라도 들어 있으면 → 흰 바탕(#fff) + 아주 연한 테두리
+           · 순수 글자만 있는 지문 상자 → 테두리 없이 극도로 은은한 연한 비취 면(#F3F9F7)
+   원칙 3  빈칸 안쪽 이중선 제거 — 바깥 네모 안에 입력칸 선을 겹치지 않는다.
+   app/navy.css 뒤에 덮어쓰는 방식이라 되돌리기 쉽다.
+   ========================================================================== */
+
+:root {
+  --cg-fill: #EFF5F1;      /* 선지·보기 칩의 연한 단색 면 */
+  --cg-fill-hi: #E4EEE9;   /* 눌림 */
+  --cg-num: #DDEBE4;       /* 번호 뱃지 면 */
+  --cg-edge: #E3EEE8;      /* 빈칸·색 요소를 품은 박스의 '아주 연한' 테두리 */
+  --cg-passage: #F3F9F7;   /* 순수 글자 지문 상자 */
+}
+
+/* ---------- 원칙 1 — 선지 (훈음 고르기 · 부수 조합식 · 문맥 · 한자어) ---------- */
+.opt {
+  border: 0;
+  background: var(--cg-fill);
+  border-radius: 14px;
+}
+.opt.on { background: var(--acc-tint); }
+.opt.right { background: var(--ok-soft); }
+.opt.wrong { background: var(--no-soft); }
+
+.ctxopt {
+  border: 0;
+  background: var(--cg-fill);
+  border-radius: 14px;
+}
+.ctxopt.on { background: var(--acc-tint); }
+.ctxopt.right { background: var(--ok-soft); }
+.ctxopt.wrong { background: var(--no-soft); }
+
+/* 한자어 고르기 칩 · 게임 낱자 */
+.wpick {
+  border: 0;
+  background: var(--cg-fill);
+  border-radius: 12px;
+}
+.wpick.sel { background: var(--acc-tint); }
+.wpick.done { background: var(--ok-soft); }
+
+.tile { border: 0; background: var(--cg-fill); }
+.tile.bad { background: var(--no-soft); }
+.pcard { border: 0; background: var(--cg-fill); }
+.pcard.sel { background: var(--acc-tint); }
+.pcard.mate { background: var(--ok-soft); }
+.pcard.wrong { background: var(--no-soft); }
+.pcard.off { border: 0; opacity: .3; }
+
+/* ---------- 원칙 3 — 빈칸 칸 (바깥 네모 안에 선이 겹치지 않게) ---------- */
+/* 조합식 부품 칸 — 한자를 품은 칸이라 흰 바탕 + 아주 연한 테두리 */
+.fbox {
+  border: 1px solid var(--cg-edge);
+  background: #fff;
+  box-shadow: none;
+}
+/* 채워야 할 빈칸은 한 톤 진한 면으로 구분 (안쪽 선 없이) */
+.fbox.blank { border: 0; background: var(--acc-soft); }
+.fbox.blank.filled { background: var(--ok-soft); }
+/* 게임 슬롯 — 점선 대신 연한 면 */
+.slot { border: 0; background: var(--cg-fill); }
+.slot.filled { background: var(--acc-soft); }
+/* 한자어 나눠 담는 칸 */
+.gslot .gs { border: 0; background: var(--cg-fill); }
+.gslot .gs.hot { background: var(--acc-soft); }
+.gslot .gw { border: 0; background: #fff; }
+.gslot .gw.right { background: var(--ok-soft); }
+.gslot .gw.wrong { background: var(--no-soft); }
+
+/* ---------- 원칙 2 — 지문 / 답란 박스 ---------- */
+/* 문맥 빈칸 문장 — 빈칸(○○)을 품으므로 흰 바탕 + 아주 연한 테두리 */
+.sentence {
+  border: 1px solid var(--cg-edge);
+  border-radius: 16px;
+  background: #fff;
+  padding: 16px 14px 14px;
+  margin-top: 10px;
+}
+/* 개념 카드 — 한자·그림 같은 색 요소를 품는다 → 흰 바탕 + 아주 연한 테두리 */
+.panel { border-color: var(--cg-edge); }
+.chhead .big { border-color: var(--cg-edge); }
+.mindwrap { border-color: var(--cg-edge); }
+.wmapbox { border-color: var(--cg-edge); }
+/* 순수 글자 이야기·설명 상자 → 선 없이 연한 비취 면 */
+.story { border: 0; background: var(--cg-passage); }
+.upnote { border: 0; background: var(--cg-passage); }
+.fb.qfb.ok, .fb.qfb.no { border: 0; box-shadow: none; }
+.flowrow { border: 0; }
+.hold-box { border: 0; }
+.hold-ghost i { border: 0; background: var(--cg-fill); }
