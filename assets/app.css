@@ -329,6 +329,20 @@ p{margin:0}
 .mindempty{padding:16px;text-align:center;font-size:12.5px;color:var(--muted)}
 
 .panel{margin-top:10px;border-radius:16px;border:1px solid var(--acc-soft);background:#fff;padding:14px;box-shadow:var(--shadow-sm);overflow:hidden}
+/* 2026-12-14 원장님 #74928 — 글자 카드 설명은 문단(블록)씩 차례로 뜬다.
+   처음 연 카드에만 .pv 가 붙고(js/ui.js panelHTML), 블록이 위에서부터 0.22초 간격으로 나타난다. */
+.panel.pv > *{animation:pvIn .3s ease both}
+.panel.pv > *:nth-child(1){animation-delay:0s}
+.panel.pv > *:nth-child(2){animation-delay:.12s}
+.panel.pv > *:nth-child(3){animation-delay:.24s}
+.panel.pv > *:nth-child(4){animation-delay:.36s}
+.panel.pv > *:nth-child(5){animation-delay:.48s}
+.panel.pv > *:nth-child(6){animation-delay:.60s}
+.panel.pv > *:nth-child(7){animation-delay:.72s}
+.panel.pv > *:nth-child(8){animation-delay:.84s}
+.panel.pv > *:nth-child(n+9){animation-delay:.96s}
+@keyframes pvIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.panel.pv > *{animation:none}}
 .panel .ph{display:flex;align-items:center;gap:10px}
 .panel .ph .pc{font-family:var(--serif);font-size:34px;line-height:1}
 .panel .ph .pn{font-size:15px;font-weight:900;display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}

@@ -1101,9 +1101,15 @@
       "</div>";
   }
 
+  /* 2026-12-14 원장님 #74928 — "개념 설명은 문단씩 띄워 줘".
+     글자 카드 설명(탄생 스토리 → 외우는 법 → 팁 → 한자어 …)이 한꺼번에 쏟아지지 않고
+     문단(블록) 하나씩 차례로 나타나게 한다. 한 번 연 글자는 다시 열 때 바로 보인다. */
+  var panelShown = {};
   function panelHTML(c) {
     var e = C.entry(c);
     if (!e) return "";
+    var firstOpen = !panelShown[c];
+    panelShown[c] = 1;
     /* 2026-12-05 사용자 피드백 — "오른쪽 사진 아래는 불필요 여기서도 대원칙 깔끔하고심플하게".
        접힌 설명(① 탄생 스토리·부품과 결합 원리·한자어)과 하단 버튼 줄을 걷어 내고,
        마인드맵 아래 '선택한 글자의 상세 패널' 하나만 남긴다(중심 글자 ↔ 누른 노드). */
@@ -1128,7 +1134,7 @@
         '<div><b>원래 모양</b>' + esc(e.shape || "") + "</div></div>"
       : "";
     /* 패널 머리도 두 줄 — ① 훈음 + 🔊🔊 ② 영단어 + 🔊 (2026-12-05 "위에 3칸일 필요가 없고") */
-    return '<div class="panel">' +
+    return '<div class="panel' + (firstOpen ? ' pv' : '') + '">' +
       (isBranch ? '<div class="ph"><span class="pc">' + e.c + "</span>" +
         '<div class="pmeta"><div class="pn">' + esc(e.hun + " " + e.eum) + spkPair(e.c) +
         '<span class="pen">' + enBlock(charEn(e.c)) + "</span></div></div>" +
