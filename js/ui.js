@@ -298,7 +298,14 @@
       var barEl = document.getElementById("holdBar");
       if (!secEl) { holdClear(); return; }
       var left = hold.until - Date.now();
-      if (left <= 0) { holdClear(); render(); return; }   /* 5초가 지나면 보기를 보여 준다 */
+      if (left <= 0) {
+        holdClear();
+        /* 5초가 지나면 보기를 보여 준다.
+           누적오답 복습·마무리 오답 테스트는 해시 화면이 아니라 그 자리에 그리는 화면이라
+           render()(=route)로 다시 그리면 복습이 닫혀 버린다(2026-12-16 수정) → 그 화면만 다시 그린다. */
+        if (ui.review) { renderReviewScreen(); return; }
+        render(); return;
+      }
       secEl.textContent = String(Math.max(1, Math.ceil(left / 1000)));
       if (barEl) barEl.style.width = Math.min(100, Math.round((1 - left / HOLD_MS) * 100)) + "%";
     }, 100);
@@ -1917,7 +1924,6 @@
       (holding ? holdHtml("이 글자의 훈음을 고르는 문제예요.") : '<div class="opts' + (r.answered ? " graded" : "") + '">' + opts + "</div>") +
       '<div class="qfoot">' + (r.answered ? '<button class="btn primary lg grow" data-act="reviewnext">' +
         (r.i + 1 >= r.total ? "결과 보기" : "다음 글자") + "</button>" : "") + "</div>" +
-      '<p class="tiny muted center" style="margin-top:10px">' + (r.kind === "final" ? "오늘 틀린 글자를 다시 확인해요." : "복습 예정 글자를 다시 확인해요.") + "</p>" +
       '</div>';
     window.scrollTo(0, 0);
   }

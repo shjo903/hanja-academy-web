@@ -15,6 +15,7 @@
 """
 import functools
 import http.server
+import json
 import os
 import socketserver
 import sys
@@ -260,7 +261,38 @@ def run(pg, label, vw, vh):
     pg.wait_for_timeout(250)
     ok("[%s] 숫자판을 닫으면 다시 감춘다" % label, not pg.is_visible("#sevenNumpad"))
 
-    # ---------------- 6. 게임 화면 (기존 기능) ----------------
+    # ---------------- 6. 누적오답 복습 — 5초 가림 뒤에도 복습이 닫히지 않는다 ----------------
+    #  (2026-12-16 수정: 가림이 끝날 때 render()(=route)로 통째로 다시 그려 복습이 닫히던 버그)
+    store = {"v": 1, "learned": {}, "attempts": {}, "wrong": {"日": 2}, "days": {}, "dayWrong": {},
+             "startDay": "", "finalDay": "", "streak": 0, "lastDay": "",
+             "settings": {"cap": "all", "theme": "all", "kind": "basic", "role": "all", "grade": "",
+                          "semester": "", "carryGrade": False, "track": "deep", "group": "nature",
+                          "sub": "all", "show2": False, "pins": {}, "font": "serif", "name": "테스트", "school": "부흥중"}}
+    for c in ("日", "月", "火"):
+        store["attempts"][c] = {"level": 0, "due": "2000-01-01", "right": 0, "wrong": 1, "last": "2026-12-01"}
+    pg2 = pg.context.new_page()
+    pg2.add_init_script("localStorage.setItem('hanja.v1', %s);" % json.dumps(json.dumps(store, ensure_ascii=False)))
+    pg2.on("pageerror", lambda e: errors.append("pageerror(review): " + str(e)))
+    pg2.goto(BASE + "#/review", wait_until="load")
+    pg2.wait_for_timeout(900)
+    ok("[%s] 복습 노트에 오늘 복습 글자" % label, pg2.is_visible('[data-act="reviewstart"]'))
+    pg2.click('[data-act="reviewstart"]')
+    pg2.wait_for_timeout(500)
+    pg2.click('[data-act="reviewbegin"]')
+    pg2.wait_for_timeout(300)
+    pg2.wait_for_timeout(5600)        # 보기 5초 가림
+    ok("[%s] 누적오답: 5초 뒤에도 복습이 닫히지 않고 보기가 열린다" % label,
+       pg2.evaluate("!!window.__hanjaUI.review") and pg2.evaluate("document.querySelectorAll('.quizbox .opt').length") >= 3,
+       pg2.evaluate("(document.querySelectorAll('.quizbox .opt')||[]).length"))
+    a2 = pg2.evaluate("window.__hanjaUI.review.q.answer")
+    pg2.click(".quizbox .opt >> nth=%d" % a2)
+    pg2.wait_for_timeout(800)
+    ok("[%s] 누적오답 채점 표시(동그라미)" % label,
+       pg2.evaluate("!!document.querySelector('.quizbox .pencil-mark.show')"))
+    shot(pg2, "10-review-graded-%s" % label)
+    pg2.close()
+
+    # ---------------- 7. 게임 화면 (기존 기능) ----------------
     go(pg, "#/games")
     ok("[%s] 게임 2종 그대로" % label,
        pg.evaluate("document.querySelectorAll('.gamecard').length") == 2,
