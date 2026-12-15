@@ -89,9 +89,11 @@ with sync_playwright() as p:
     pg.goto("http://127.0.0.1:%d/" % PORT)
     pg.wait_for_timeout(900)
 
-    # ---------- 1. 홈에서 체험 등록으로 ----------
-    ok("홈에 체험 등록 링크", pg.is_visible("text=🧪 체험 등록"))
-    pg.click("text=🧪 체험 등록")
+    # ---------- 1. ⋯ 서랍에서 체험 등록으로 (2026-12-16 — 부가 기능은 ⋯ 한 곳에) ----------
+    pg.click('[data-act="more"]')
+    pg.wait_for_timeout(300)
+    ok("⋯ 서랍에 체험 등록 링크", pg.eval_on_selector_all('[data-go="#/trial"]', "e=>e.length") >= 1)
+    pg.eval_on_selector('[data-act="goto"][data-go="#/trial"]', "e=>e.click()")
     pg.wait_for_timeout(500)
     ok("체험 등록 화면", pg.is_visible("#trName") and pg.is_visible("#trSchool"))
     ok("학교 칸이 번호 칸 위", pg.evaluate("""() => {
@@ -136,7 +138,7 @@ with sync_playwright() as p:
     ok("수학 쪽 학교 유지", merged.get("school") == "부흥중", merged)
 
     pg.wait_for_timeout(400)
-    ok("등록 후 홈으로", pg.is_visible("text=한자를 쓰는 게 아니라") or pg.is_visible(".taxhome"))
+    ok("등록 후 홈으로", pg.is_visible("#welcomeCard") or pg.is_visible(".taxhome"))
     # 이 기기에 이름·학교가 남았다(다시 열면 채워져 있음)
     prof = pg.evaluate("() => { const s = window.HanjaStore.settings(); return { name: s.name, school: s.school }; }")
     ok("이 기기에 이름 저장", prof.get("name") == "박테스트", prof)
@@ -144,7 +146,7 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(SHOTS, "hanja-02-home-after-trial.png"))
 
     # 다시 열면 이름·학교가 채워져 있다
-    pg.click("text=🧪 체험 등록")
+    pg.goto("http://127.0.0.1:%d/#/trial" % PORT)
     pg.wait_for_timeout(400)
     ok("다시 열면 이름 채워짐", pg.input_value("#trName") == "박테스트")
     ok("다시 열면 학교 채워짐", pg.input_value("#trSchool") == "해운대중")

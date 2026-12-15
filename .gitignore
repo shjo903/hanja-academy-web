@@ -22,3 +22,7 @@ Thumbs.db
 *.log
 tmp/
 .cache/
+
+# 플레이라이트 임시 프로필
+playwright_chromiumdev_profile-*/
+playwright-artifacts-*/

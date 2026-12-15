@@ -79,9 +79,10 @@ class TaxUiTest(unittest.TestCase):
     # ---------- 홈 ----------
     def test_home_three_groups(self):
         pg = self.page()
-        self.open(pg)
+        self.open(pg, "#/tax")
         self.assertIn("한자끝판왕", pg.title())
-        self.assertEqual(pg.eval_on_selector(".top", "el=>Math.round(el.getBoundingClientRect().height)"), 44)
+        # 2026-12-16 세븐 파스텔 머리 — 42px 둥근 단추라 44px 보다 조금 높다
+        self.assertTrue(44 <= pg.eval_on_selector(".top", "el=>Math.round(el.getBoundingClientRect().height)") <= 68)
         self.assertEqual(pg.eval_on_selector_all(".gt", "e=>e.length"), 3, "대분류 자연·인간·생활")
         labels = pg.eval_on_selector_all(".gt", "e=>e.map(x=>x.innerText.replace(/\\n/g,' '))")
         self.assertTrue(labels[0].startswith("🌿") and "자연" in labels[0], labels)
@@ -94,7 +95,7 @@ class TaxUiTest(unittest.TestCase):
 
     def test_theme_order_nature(self):
         pg = self.page()
-        self.open(pg)
+        self.open(pg, "#/tax")
         themes = pg.eval_on_selector_all(".thsec", "e=>e.map(x=>x.getAttribute('data-theme'))")
         self.assertEqual(themes[0], "sky")
         self.assertEqual(themes[-1], "number", "자연 맨 끝에 수(數)")
@@ -105,14 +106,14 @@ class TaxUiTest(unittest.TestCase):
 
     def test_calendar_strip(self):
         pg = self.page()
-        self.open(pg)
+        self.open(pg, "#/tax")
         got = pg.eval_on_selector_all(".calrow .calc b", "e=>e.map(x=>x.textContent)")
         self.assertEqual(got[:7], list("日月火水木金土"), got)
         self.assertEqual(got[7:], ["山", "川", "雨"])
 
     def test_all_31_themes_visit(self):
         pg = self.page()
-        self.open(pg)
+        self.open(pg, "#/tax")
         seen = []
         for label, first in (("인간", "사람"), ("생활", "실과 옷")):
             pg.click('.gt:has-text("%s")' % label)
@@ -127,7 +128,7 @@ class TaxUiTest(unittest.TestCase):
 
     def test_sub_split(self):
         pg = self.page()
-        self.open(pg)
+        self.open(pg, "#/tax")
         pg.click('[data-act="sub"][data-v="1"]')
         pg.wait_for_timeout(300)
         subs = set(pg.eval_on_selector_all(".hz", "e=>e.map(x=>x.getAttribute('data-s'))"))
@@ -139,7 +140,7 @@ class TaxUiTest(unittest.TestCase):
 
     def test_grade_dims_not_hides(self):
         pg = self.page()
-        self.open(pg)
+        self.open(pg, "#/tax")
         total = pg.eval_on_selector_all(".hz", "e=>e.length")
         pg.click('[data-act="grade"][data-v="8"]')
         pg.wait_for_timeout(300)
@@ -151,7 +152,7 @@ class TaxUiTest(unittest.TestCase):
 
     def test_grade2_hidden_then_created(self):
         pg = self.page()
-        self.open(pg)
+        self.open(pg, "#/tax")
         n0 = pg.eval_on_selector_all(".hz", "e=>e.length")
         self.assertEqual(pg.eval_on_selector_all(".hz.two", "e=>e.length"), 0, "2급은 평소 숨김")
         self.assertEqual(pg.eval_on_selector_all(".fchip.two", "e=>e.length"), 1, "2급 단추는 보인다")
@@ -171,14 +172,14 @@ class TaxUiTest(unittest.TestCase):
         pg.wait_for_timeout(300)
         self.assertIn("on", pg.eval_on_selector(".pinc", "e=>e.className"))
         pg.screenshot(path=os.path.join(SCREENS, "tax_pins_phone.png"))
-        pg.goto(BASE, wait_until="networkidle")
+        pg.goto(BASE + "#/tax", wait_until="networkidle")
         pg.wait_for_timeout(350)
         self.assertEqual(pg.eval_on_selector_all(".hz .pin", "e=>e.length"), 1, "핀 꽂은 2급은 늘 보인다")
 
     # ---------- 초등 입문 트랙 ----------
     def test_kid_track_illustrated(self):
         pg = self.page()
-        self.open(pg)
+        self.open(pg, "#/kid")
         pg.click('[data-act="track"][data-v="kid"]')
         pg.wait_for_timeout(400)
         self.assertGreaterEqual(pg.eval_on_selector_all(".kz", "e=>e.length"), 55, "그림 글자")
@@ -219,7 +220,7 @@ class TaxUiTest(unittest.TestCase):
     # ---------- 서랍 · 글꼴 ----------
     def test_drawer_and_font_toggle(self):
         pg = self.page()
-        self.open(pg)
+        self.open(pg, "#/tax")
         pg.click('[data-act="drawer"]')
         pg.wait_for_timeout(350)
         self.assertIn("on", pg.eval_on_selector("#drawer", "e=>e.className"))
@@ -240,8 +241,10 @@ class TaxUiTest(unittest.TestCase):
 
     def test_hand_sheet(self):
         pg = self.page()
-        self.open(pg)
-        pg.click('[data-act="hand"]')
+        self.open(pg, "#/tax")
+        pg.click('[data-act="qmore"], [data-act="more"]')   # 2026-12-16 — ✋ 는 머리의 ⋯ 서랍 안에 있다
+        pg.wait_for_timeout(300)
+        pg.click('#drawer [data-act="hand"]')
         pg.wait_for_timeout(300)
         self.assertEqual(pg.eval_on_selector_all(".hitem", "e=>e.length"), 3, "손바닥 호출")
         pg.click(".hitem")

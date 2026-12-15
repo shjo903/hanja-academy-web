@@ -70,18 +70,40 @@
   function gradeChip() {
     return '<span class="chipgrade" data-act="gradecycle" title="누르면 급수 상한이 바뀝니다">📚 ' + esc(capLabel()) + "</span>";
   }
-  /* 머리는 두 단추만 남긴다(2026-12-08 원장님 "피클처럼 심플하게") —
-     왼쪽 두 줄 `=` 서랍(트랙·급수·학습 도구·글꼴·원장님 설정), 오른쪽 `✋` 손바닥(선생님 호출). */
+  /* 머리는 한 줄 — [←] 제목 ······ [⋯] (2026-12-16 세븐 파스텔 표준).
+     부가 기능(뒤로·홈·도움말·선생님 호출·학습 도구·글꼴·인쇄·체험 등록·원장님 핀)은
+     전부 오른쪽 `⋯` 서랍 하나에 모은다. 왼쪽 `=` 서랍은 홈에서만(트랙·급수·학습 도구). */
   function topbar(title, opts) {
     opts = opts || {};
     return '<header class="top">' +
-      '<button class="dbtn" data-act="drawer" aria-label="메뉴 열기" title="메뉴"><i></i><i></i></button>' +
-      (opts.back ? '<button class="back" data-act="back" aria-label="뒤로">‹</button>' : "") +
+      (opts.back
+        ? '<button class="back" data-act="back" aria-label="뒤로" title="뒤로">←</button>'
+        : '<button class="dbtn" data-act="drawer" aria-label="메뉴 열기" title="메뉴"><i></i><i></i></button>') +
       '<div class="brand"><span class="unit">' + esc(title) + "</span></div>" +
       '<span class="spacer"></span>' +
-      '<button class="hbtn helpbtn" data-act="help" aria-label="도움말" title="도움말">?</button>' +
-      '<button class="hbtn" data-act="hand" aria-label="선생님 호출" title="선생님 호출">✋</button>' +
+      '<button class="hbtn morebtn" data-act="' + (opts.back ? "qmore" : "more") + '" aria-label="더 보기" title="더 보기">⋯</button>' +
       "</header>";
+  }
+  /* 마침표 뒤 줄바꿈 — 이야기·본문을 문장 단위로 끊어 읽게 한다(세븐 파스텔 원칙 3). */
+  function sevText(s) {
+    var t = esc(s);
+    t = t.replace(/\r?\n+/g, "<br>");
+    t = t.replace(/([.!?])\s+(?=[^\s<])/g, "$1<br>");
+    return t;
+  }
+  /* 채점 표시 — 정답이면 문제 카드 위에 색연필 동그라미, 오답이면 색연필 별표.
+     그리고 화면 맨 위로 올라가 표시·결과를 바로 보게 한다(js/seven.js). */
+  function markAnswer(ok, optSel) {
+    var host = document.querySelector(".quizbox") || document.querySelector(".shell");
+    if (!host) return;
+    /* 한 박자 미룬다 — 채점 직후 붙는 자동넘김 줄(⏱ 4초 뒤 …)까지 다 그려진 뒤에
+       자리를 재야 색연필 표시가 정답 선지 위에 정확히 놓인다. */
+    setTimeout(function () {
+      if (!host.isConnected || !window.Seven || !window.Seven.pencilAt) return;
+      var target = null;
+      try { target = host.querySelector(optSel + (ok ? ".right" : ".wrong")); } catch (e) { target = null; }
+      window.Seven.pencilAt(host, ok, target);
+    }, 0);
   }
   function partsHTML(word) {
     return C.splitWord(word.hanja).map(function (p) {
@@ -719,7 +741,7 @@
     var hello = name ? "안녕 " + esc(name) + "! 오늘도 한자어 읽는 힘을 키워 보자~ 화이팅"
                      : "안녕하세요! 오늘도 한자어 읽는 힘을 키워 보자~ 화이팅";
     return '<div id="welcomeCard"><div class="wcard">' +
-      '<div class="wc-h"><span class="wc-ic">🌱</span><b>' + title + "</b></div>" +
+      '<div class="wc-h"><span class="wc-ic"><img class="sev-coka" src="assets/mascot-coka-cut.png" alt="학원 마스코트 고양이 코카"></span><b>' + title + "</b></div>" +
       '<div class="wc-hello">' + hello + "</div>" +
       '<div class="wc-flow">' +
         flow("누적오답", due ? due + "자" : "없음", due > 0, "reviewstart") +
@@ -823,7 +845,8 @@
         return '<button class="dchip' + (String(s.cap) === String(c[0]) ? " on" : "") + '" data-act="grade" data-v="' + c[0] + '">' + c[1] + "</button>";
       }).join("") + '<button class="dchip' + (s.show2 ? " on" : "") + '" data-act="show2">2급 ' + (s.show2 ? "보임" : "보기") + "</button></div></div>" +
       '<div class="dsec"><h4>학습 도구</h4><div class="dlist">' +
-      [['#/quiz/combo', '🧩 부수 조합식'], ['#/quiz/words', '📚 한자어 확장'], ['#/quiz/context', '📝 문맥 빈칸'],
+      [['#/tax', '🗂️ 주제별 글자 (3대 분류 전체 보기)'], ['#/kid', '🧸 초등 그림 글자'],
+        ['#/quiz/combo', '🧩 부수 조합식'], ['#/quiz/words', '📚 한자어 확장'], ['#/quiz/context', '📝 문맥 빈칸'],
         ['#/games', '🎮 썰과 게임'], ['#/stories', '✨ 신기한 한자 이야기'], ['#/review', '🔁 복습 노트'], ['#/learn', '5단계 학습 루프']].map(function (x) {
         return '<button class="ditem" data-act="goto" data-go="' + x[0] + '">' + x[1] + "</button>";
       }).join("") + "</div></div>" +
@@ -853,6 +876,7 @@
   }
   function openDrawer() {
     var d = ensureDrawer();
+    d.classList.remove("hand"); d.classList.remove("qmore");
         d.innerHTML = '<div class="dpanel" role="dialog" aria-label="메뉴">' + drawerHTML() + "</div>";
     d.classList.add("on");
     d.setAttribute("aria-hidden", "false");
@@ -865,7 +889,8 @@
       '<div class="dsec"><div class="macc-d"><b>' + esc(miniName() || "이 기기 학생") + '</b><span>' + esc(capLabel()) +
         ' · ' + ((s.track || "deep") === "kid" ? "초등 입문" : "심화") +'</span></div></div>' +
       '<div class="dsec"><h4>학습 도구</h4><div class="dlist">' +
-      [["#/learn", "🎴 5단계 학습 루프"], ["#/review", "🔁 복습 노트"], ["#/games", "🎮 썰과 게임"],
+      [["#/tax", "🗂️ 주제별 글자 (3대 분류)"], ["#/kid", "🧸 초등 그림 글자"],
+        ["#/learn", "🎴 5단계 학습 루프"], ["#/review", "🔁 복습 노트"], ["#/games", "🎮 썰과 게임"],
         ["#/stories", "✨ 신기한 한자 이야기"], ["#/quiz/combo", "🧩 부수 조합식"], ["#/quiz/words", "📚 한자어 확장"],
         ["#/quiz/context", "📝 문맥 빈칸"]].map(function (x) {
         return '<button class="ditem" data-act="goto" data-go="' + x[0] + '">' + x[1] + "</button>";
@@ -878,13 +903,55 @@
       '<button class="ditem" data-act="goto" data-go="#/print">🖨️ 지금 주제 단어장 인쇄</button></div></div>' +
       '<div class="dsec"><h4>선생님</h4><div class="dlist">' +
       '<button class="ditem" data-act="hand">✋ 선생님 호출</button></div></div>' +
+      '<div class="dsec"><h4>처음 오셨나요?</h4><div class="dlist">' +
+      '<button class="ditem" data-act="goto" data-go="#/trial">🧪 체험 등록 (이름·학교·번호)</button></div></div>' +
       '<div class="dsec boss"><h4>원장님 전용</h4>' +
       '<button class="ditem" data-act="goto" data-go="#/pins">📌 2급 글자 항상 노출 설정 <span>' + Object.keys(s.pins || {}).length + '개</span></button></div>';
   }
   function openMore() {
     var d = ensureDrawer();
-    d.classList.remove("hand");
+    d.classList.remove("hand"); d.classList.remove("qmore");
     d.innerHTML = '<div class="dpanel" role="dialog" aria-label="더 보기">' + moreHTML() + "</div>";
+    d.classList.add("on");
+    d.setAttribute("aria-hidden", "false");
+    document.body.classList.add("locked");
+  }
+  /* 학습 화면 머리의 `⋯` — 부가 기능을 전부 여기 한 곳에 모은다(2026-12-16 세븐 파스텔 표준).
+     모든 줄은 원래 있던 기능 그대로다(data-act 그대로 → 같은 동작). */
+  function qmoreHTML() {
+    var s = S.settings();
+    function row(act, label, extra, go) {
+      return '<button class="ditem" data-act="' + act + '"' + (go ? ' data-go="' + go + '"' : "") + ">" +
+        label + (extra ? "<span>" + extra + "</span>" : "") + "</button>";
+    }
+    var tools = [["#/tax", "🗂️ 주제별 글자 (3대 분류)"], ["#/kid", "🧸 초등 그림 글자"],
+      ["#/learn", "🎴 5단계 학습 루프"], ["#/review", "🔁 복습 노트"], ["#/games", "🎮 썰과 게임"],
+      ["#/stories", "✨ 신기한 한자 이야기"], ["#/quiz/combo", "🧩 부수 조합식"], ["#/quiz/words", "📚 한자어 확장"],
+      ["#/quiz/context", "📝 문맥 빈칸"], ["#/dict/like", "📖 비슷한 글자·헷갈리는 말"]];
+    return '<div class="dhead"><b>더 보기</b><button class="dclose" data-act="dclose" aria-label="닫기">✕</button></div>' +
+      '<div class="dsec"><div class="macc-d"><b>' + esc(miniName() || "이 기기 학생") + '</b><span>' + esc(capLabel()) +
+        ' · ' + ((s.track || "deep") === "kid" ? "초등 입문" : "심화") + '</span></div></div>' +
+      '<div class="dsec"><h4>이동</h4><div class="dlist">' +
+      row("back", "← 뒤로") + row("home", "🏠 홈") + "</div></div>" +
+      '<div class="dsec"><h4>학습 도구</h4><div class="dlist">' + tools.map(function (x) {
+        return row("goto", x[1], "", x[0]);
+      }).join("") + "</div></div>" +
+      '<div class="dsec"><h4>글자 보기</h4><div class="drow">' +
+      '<button class="dbtn2' + ((s.font || "serif") === "serif" ? " on" : "") + '" data-act="font" data-v="serif">✒️ 명조(붓글씨)</button>' +
+      '<button class="dbtn2' + (s.font === "gothic" ? " on" : "") + '" data-act="font" data-v="gothic">🖥️ 고딕</button></div></div>' +
+      '<div class="dsec"><h4>도움말</h4><div class="dlist">' +
+      row("help", "? 도움말") + row("hand", "✋ 선생님 호출") +
+      row("goto", "🖨️ 지금 주제 단어장 인쇄", "", "#/print") + "</div></div>" +
+      '<div class="dsec"><h4>처음 오셨나요?</h4><div class="dlist">' +
+      row("goto", "🧪 체험 등록 (이름·학교·번호)", "", "#/trial") + "</div></div>" +
+      '<div class="dsec boss"><h4>원장님 전용</h4>' +
+      row("goto", "📌 2급 글자 항상 노출 설정", Object.keys(s.pins || {}).length + "개", "#/pins") + "</div>";
+  }
+  function openQMore() {
+    var d = ensureDrawer();
+    d.classList.remove("hand");
+    d.classList.add("qmore");
+    d.innerHTML = '<div class="dpanel" role="dialog" aria-label="더 보기">' + qmoreHTML() + "</div>";
     d.classList.add("on");
     d.setAttribute("aria-hidden", "false");
     document.body.classList.add("locked");
@@ -911,6 +978,7 @@
   }
   function openHelp() {
     var d = ensureDrawer();
+    d.classList.remove("hand"); d.classList.remove("qmore");
     d.innerHTML = helpHTML();
     d.classList.add("on");
     d.setAttribute("aria-hidden", "false");
@@ -926,6 +994,7 @@
   }
   function openHand() {
     var d = ensureDrawer();
+    d.classList.remove("qmore");
     d.innerHTML = handHTML();
     d.classList.add("on", "hand");
     d.setAttribute("aria-hidden", "false");
@@ -1027,7 +1096,7 @@
       '<span class="wdr">' + esc(w[1]) + "</span>" + spkPair(w[0]) + "</div>" +
       '<div class="wdmean">' + esc(w[2]) + "</div>" +
       '<div class="wdparts">' + parts + "</div>" +
-      (note ? '<div class="wdnote">💬 ' + esc(note) + "</div>" : "") +
+      (note ? '<div class="wdnote">💬 ' + sevText(note) + "</div>" : "") +
       '<div class="wdrow"><button class="btn sm soft" data-act="speak" data-lang="ko-KR" data-text="' + esc(w[0]) + '">🔊 우리말 발음</button>' +
       '<button class="btn sm soft" data-act="wclose">닫기</button></div></div>';
   }
@@ -1141,9 +1210,9 @@
         '<button class="close" data-act="closepanel" aria-label="닫기">✕</button></div>' : "") +
       sensesHTML(e.c) +
       (roleChips ? '<div class="how">' + roleChips + '<span class="eq">' + esc(C.formulaOf(e)) + "</span><span class=\"op\">=</span><span class=\"eq\">" + e.c + "</span></div>" : "") +
-      '<p class="pstory">' + (e.fun ? "" : doodleHTML) + esc(e.story) + "</p>" +
+      '<p class="pstory">' + (e.fun ? "" : doodleHTML) + sevText(e.story) + "</p>" +
       origin +
-      (e.fun ? '<div class="funbox">' + doodleHTML + "<b>😆 이렇게 외우면 안 잊는다</b><p>" + esc(e.fun) + "</p></div>" : "") +
+      (e.fun ? '<div class="funbox">' + doodleHTML + "<b>😆 이렇게 외우면 안 잊는다</b><p>" + sevText(e.fun) + "</p></div>" : "") +
       (e.tip ? '<p class="ptip">💡 ' + esc(e.tip) + "</p>" : "") +
       (ws.length ? '<div class="whead"><div><h3>이 글자가 들어간 한자어</h3></div>' + wordToggleHTML() + "</div>" + wordListHTML(ws) : "") +
       (ws.length ? '<div class="flowrow"><span class="lab">배운 한자어로</span>' +
@@ -1176,7 +1245,7 @@
       '<div class="tags"><span class="chip sound">소리만 빌려 줌</span>' +
       (e ? '<span class="chip acc">' + e.g + "급</span>" : '<span class="chip">부품 낱자</span>') + "</div></div></div>" +
       '<div class="story"><div class="lab">소리글자 트랙</div><p>' +
-      esc("아래 글자들은 모두 '" + mm.center.eum + "' 소리를 냅니다. 뜻은 왼쪽(또는 위)의 다른 글자가 맡고, " + c + "는 읽는 소리만 보태 줍니다.") +
+      sevText("아래 글자들은 모두 '" + mm.center.eum + "' 소리를 냅니다. 뜻은 왼쪽(또는 위)의 다른 글자가 맡고, " + c + "는 읽는 소리만 보태 줍니다.") +
       '</p><div class="tip">💡 소리글자는 한 글자를 알면 열 글자의 읽기가 열립니다.</div></div>' +
       mindmapHTML(c) +
       (ui.branch ? panelHTML(ui.branch) : "") +
@@ -1249,7 +1318,9 @@
         else if (i === q.pick) cls += " wrong";
       }
       return '<button class="' + cls + '" data-act="comboopt" data-i="' + i + '"' + (q.answered ? " disabled" : "") + ">" +
-        esc(o.hun + " " + o.eum) + (q.answered ? "<small>" + o.c + "</small>" : "") + "</button>";
+        '<span class="num">' + (i + 1) + "</span>" +
+        '<span class="otx">' + esc(o.hun + " " + o.eum) + "</span>" +
+        (q.answered ? "<small>" + o.c + "</small>" : "") + "</button>";
     }).join("");
     var fb = "";
     if (q.answered) {
@@ -1282,7 +1353,7 @@
       '<p class="qtext">' + esc(qq.formula) + " — 빈칸에 들어갈 한자의 훈음을 고르세요</p>" +
       fb +
       hint +
-      (holding ? holdHtml() : '<div class="opts">' + opts + "</div>") +
+      (holding ? holdHtml() : '<div class="opts' + (q.answered ? " graded" : "") + '">' + opts + "</div>") +
       '<div class="qfoot">' +
       (q.answered ? '<button class="btn primary lg grow" data-act="combonext">' + (q.i + 1 >= q.total ? "결과 보기" : "다음 문제") + "</button>" : "") +
       "</div>" +
@@ -1407,8 +1478,9 @@
         else if (i === q.pick) cls += " wrong";
       }
       return '<button class="' + cls + '" data-act="ctxopt" data-i="' + i + '"' + (q.answered ? " disabled" : "") + ">" +
+        '<span class="num">' + (i + 1) + "</span>" +
         '<span class="h">' + o.h + "</span>" +
-        (q.answered ? '<span class="m">' + esc(o.m) + "</span>" : '<span class="m">' + (i === qq.answer ? "" : "") + "</span>") + "</button>";
+        (q.answered ? '<span class="m">' + esc(o.m) + "</span>" : "") + "</button>";
     }).join("");
     var fb = q.answered ? '<div class="fb qfb ' + (q.pick === qq.answer ? "ok" : "no") + '"><b>' +
       (q.pick === qq.answer ? "✅ 맞았어요! " : "정답은 ") + qq.options[qq.answer].h + " (" + esc(qq.options[qq.answer].m) + ")" + "</b>" +
@@ -1421,7 +1493,7 @@
       '<p class="sentence">' + sent + "</p>" +
       '<p class="qtext">소리는 같은데 한자가 다른 말 — 문맥에 맞는 쪽을 고르세요</p>' +
       fb +
-      (holding ? holdHtml("문맥에 맞는 쪽을 고르는 문제예요.") : '<div class="ctxopts">' + opts + "</div>") +
+      (holding ? holdHtml("문맥에 맞는 쪽을 고르는 문제예요.") : '<div class="ctxopts' + (q.answered ? " graded" : "") + '">' + opts + "</div>") +
       '<div class="qfoot">' + (q.answered ? '<button class="btn primary lg grow" data-act="ctxnext">' + (q.i + 1 >= q.total ? "결과 보기" : "다음") + "</button>" : "") +
       "</div>" +
       "</div>";
@@ -1444,7 +1516,7 @@
       var has = !!C.entry(s.tag);
       return '<div class="sitem"><div class="st"><span class="sc">' + s.char + "</span>" +
         "<h4>" + esc(s.title) + '</h4><span class="tag">' + esc(s.tag) + "</span></div>" +
-        "<p>" + esc(s.body) + "</p>" +
+        "<p>" + sevText(s.body) + "</p>" +
         (has ? '<div class="row" style="margin-top:8px"><button class="btn sm soft" data-act="char" data-c="' + s.tag + '">' + s.tag + " 글자 보기</button></div>" : "") + "</div>";
     }).join("");
     app.innerHTML = topbar("신기한 한자 이야기", { back: true }) +
@@ -1578,7 +1650,7 @@
       if (!g) return dictList("like");
       return '<div class="sec"><div><h3>' + esc(g.label) + '</h3><p>' + esc(g.src || "원장님 정리 자료") + '</p></div></div>' +
         '<div class="lrow">' + g.chars.map(function (c) { return bigChar(c[0], c[1], c[2]); }).join("") + "</div>" +
-        '<div class="card pad whybox" style="margin-top:12px"><div class="slab">어디가 다른가</div><p>' + esc(g.why) + "</p></div>" +
+        '<div class="card pad whybox" style="margin-top:12px"><div class="slab">어디가 다른가</div><p>' + sevText(g.why) + "</p></div>" +
         '<div class="row" style="margin-top:12px"><button class="btn soft grow" data-act="goto" data-go="#/dict/like">다른 묶음 보기</button></div>';
     }
     if (kind === "trap") {
@@ -1588,7 +1660,7 @@
         var gg = glossof(m.c);
         return '<div class="sec"><div><h3>' + esc(m.c) + " · " + esc(m.hun) + '</h3><p>' + esc(m.src || "원장님 정리 자료") + '</p></div></div>' +
           '<div class="traphead"><span class="tw">' + esc(m.c) + '</span><span class="tr">' + esc(m.hun) + " / " + esc(m.hun2) + "</span>" + spkPair(m.c) + "</div>" +
-          '<div class="card pad whybox" style="margin-top:12px"><div class="slab">왜 두 뜻인가</div><p>' + esc(m.why) + "</p></div>" +
+          '<div class="card pad whybox" style="margin-top:12px"><div class="slab">왜 두 뜻인가</div><p>' + sevText(m.why) + "</p></div>" +
           (C.entry(m.c) ? '<div class="row" style="margin-top:12px"><button class="btn soft grow" data-act="char" data-c="' + esc(m.c) + '">' + esc(m.c) + ' 글자 카드</button></div>' : "") +
           '<div class="row" style="margin-top:8px"><button class="btn soft grow" data-act="goto" data-go="#/dict/trap">다른 말 보기</button></div>';
       }
@@ -1596,7 +1668,7 @@
       return '<div class="sec"><div><h3>' + esc(t.mean) + '</h3><p>' + esc(t.src || "원장님 정리 자료") + '</p></div></div>' +
         '<div class="traphead"><span class="tw">' + esc(t.word) + '</span><span class="tr">' + esc(t.read) + "</span>" + spkPair(t.word) + "</div>" +
         (t.guess ? '<div class="wrongline">흔히 이렇게 쓴다 <s>' + esc(t.guess) + "</s></div>" : "") +
-        '<div class="card pad whybox" style="margin-top:10px"><div class="slab">왜 이 글자인가</div><p>' + esc(t.why) + "</p>" +
+        '<div class="card pad whybox" style="margin-top:10px"><div class="slab">왜 이 글자인가</div><p>' + sevText(t.why) + "</p>" +
         '<div class="row wrap" style="gap:5px;margin-top:8px">' + (t.chars || []).map(function (c) {
           var e = C.entry(c[0]);
           var chip = '<span class="chip">' + esc(c[0]) + " " + esc(c[1] + " " + c[2]) + "</span>";
@@ -1822,7 +1894,9 @@
         else if (i === r.pick) cls += " wrong";
       }
       return '<button class="' + cls + '" data-act="reviewopt" data-i="' + i + '"' + (r.answered ? " disabled" : "") + ">" +
-        esc(o.hun + " " + o.eum) + (r.answered ? "<small>" + o.c + "</small>" : "") + "</button>";
+        '<span class="num">' + (i + 1) + "</span>" +
+        '<span class="otx">' + esc(o.hun + " " + o.eum) + "</span>" +
+        (r.answered ? "<small>" + o.c + "</small>" : "") + "</button>";
     }).join("");
     var fb = "";
     if (r.answered) {
@@ -1840,7 +1914,7 @@
       '<div class="chhead" style="justify-content:center;margin-bottom:2px"><div class="big" style="width:84px;height:84px;font-size:52px">' + q.char + "</div></div>" +
       '<p class="qtext">이 글자의 훈음은?</p>' +
       fb +
-      (holding ? holdHtml("이 글자의 훈음을 고르는 문제예요.") : '<div class="opts">' + opts + "</div>") +
+      (holding ? holdHtml("이 글자의 훈음을 고르는 문제예요.") : '<div class="opts' + (r.answered ? " graded" : "") + '">' + opts + "</div>") +
       '<div class="qfoot">' + (r.answered ? '<button class="btn primary lg grow" data-act="reviewnext">' +
         (r.i + 1 >= r.total ? "결과 보기" : "다음 글자") + "</button>" : "") + "</div>" +
       '<p class="tiny muted center" style="margin-top:10px">' + (r.kind === "final" ? "오늘 틀린 글자를 다시 확인해요." : "복습 예정 글자를 다시 확인해요.") + "</p>" +
@@ -1974,6 +2048,8 @@
       '<p class="trial-note">선생님이 <b>정식 학생으로 등록</b>해 주시면 그때부터 학원 기록으로 이어집니다. 지금 배운 기록은 이 기기에 저장돼요.</p>' +
       '</div></div>';
     var el = document.getElementById("trNum"), go = document.getElementById("trGo"), edit = document.getElementById("tpEdit");
+    /* 숫자 칸을 누를 때만 숫자판이 올라온다 — 평소에는 화면을 가리지 않는다(2026-12-16 세븐 파스텔). */
+    if (el && window.Seven && window.Seven.attachNumPad) window.Seven.attachNumPad(el, { title: "번호 뒤 8자리" });
     if (el) el.addEventListener("input", function () {
       var v = String(el.value || "").replace(/\D/g, "").slice(0, 8);
       if (el.value !== v) el.value = v;
@@ -2011,6 +2087,20 @@
     trPaint();
   }
 
+  /* 화면마다 연한 파스텔 한 톤 — body[data-tone] (assets/seven.css · js/seven.js TONES)
+     한 화면은 한 색만. 강조가 필요한 곳(포인트·정답·오답)만 다른 색을 쓴다. */
+  var TONE_BY_ROUTE = {
+    "": "blueberry", learn: "sky", tax: "sky", kid: "yellow", char: "lavender", sound: "pink",
+    quiz: "blueberry", games: "yellow", game: "yellow", stories: "sage",
+    dict: "sky", review: "rose", trial: "green", pins: "lavender", print: ""
+  };
+  function applyTone(name, sub) {
+    var t = Object.prototype.hasOwnProperty.call(TONE_BY_ROUTE, name) ? TONE_BY_ROUTE[name] : "blueberry";
+    if (name === "quiz") t = sub === "words" ? "green" : (sub === "context" ? "orange" : "blueberry");
+    if (t) document.body.setAttribute("data-tone", t);
+    else document.body.removeAttribute("data-tone");
+  }
+
   function route() {
     clearQuizAuto();
     /* 누적오답 화면은 해시 없이 그 자리에 그리는 화면 — 다른 곳으로 이동하면 깨끗이 닫는다 */
@@ -2022,9 +2112,14 @@
     if (qi >= 0) { qs = h.slice(qi + 1); h = h.slice(0, qi); }
     var query = queryObj(qs);
     var p = h.split("/").filter(Boolean);
+    applyTone(p[0] || "", p[1] || "");
     if (!p.length) return viewHome();
     switch (p[0]) {
       case "learn": return viewLearn();
+      /* 3대 분류(자연·인간·생활) 화면 — 미니앱 홈에서도 드릴다운하지만,
+         주제·기본/확장·달력 순서·급수 연하게 보기를 한 번에 보는 자리로 남겨 둔다(2026-12-16). */
+      case "tax": return viewDeep();
+      case "kid": return viewKid();
       case "pins": return viewPins();
       case "trial": return viewTrial();
       case "print": return viewPrint();
@@ -2070,6 +2165,7 @@
       case "drawer": openDrawer(); break;
       /* ---- 2026-12-12 미니 홈 ---- */
       case "more": openMore(); break;
+      case "qmore": openQMore(); break;
       case "mini-track": miniGo("track"); break;
       case "mini-themes": miniGo("themes"); break;
       case "mini-chars": miniGo("themes"); break;
@@ -2092,7 +2188,9 @@
       case "track":
         S.settings({ track: el.getAttribute("data-v") });
         closeDrawer();
-        if (location.hash !== "#/" && location.hash !== "") location.hash = "#/";
+        /* 주제별 글자(#/tax)·초등 그림 글자(#/kid) 화면에서는 그 자리에서 다시 그린다 */
+        if (location.hash === "#/tax" || location.hash === "#/kid") render();
+        else if (location.hash !== "#/" && location.hash !== "") location.hash = "#/";
         else render();
         break;
       case "group": S.settings({ group: el.getAttribute("data-v") }); render({ keepScroll: true }); break;
@@ -2178,6 +2276,7 @@
           S.record(rch, false, { review: true });
         }
         renderReviewQuiz();
+        markAnswer(rok, ".opt");
         var ridx = rr.i;
         armQuizAuto(rok ? QUIZ_AUTO_OK_MS : QUIZ_AUTO_EXPLAIN_MS,
           rr.i + 1 >= rr.total ? "결과로" : "다음 글자로",
@@ -2263,6 +2362,7 @@
         if (!ok) explainOpen("combo|" + q.i + "|" + q.q.char);   /* 틀린 문제의 해설을 읽기 시작 */
         S.record(q.q.char, ok);
         render({ keepScroll: true });
+        markAnswer(ok, ".opt");
         /* 정답은 짧게, 오답 해설은 길게 보여 준 뒤 다음 문제로 (2026-12-06) */
         armQuizAuto(ok ? QUIZ_AUTO_OK_MS : QUIZ_AUTO_EXPLAIN_MS,
           q.i + 1 >= q.total ? "결과로" : "다음 문제로",
@@ -2311,6 +2411,7 @@
         var cok = ci === q.q.answer;
         if (cok) q.right++; else explainOpen("ctx|" + q.i + "|" + q.q.options[q.q.answer].h);
         render({ keepScroll: true });
+        markAnswer(cok, ".ctxopt");
         /* 정답은 짧게, 오답 해설은 길게 보여 준 뒤 다음 문제로 (2026-12-06) */
         armQuizAuto(cok ? QUIZ_AUTO_OK_MS : QUIZ_AUTO_EXPLAIN_MS,
           q.i + 1 >= q.total ? "결과로" : "다음 문제로",

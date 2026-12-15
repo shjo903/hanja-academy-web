@@ -28,4 +28,7 @@ if __name__ == "__main__":
     extra = subprocess.run([sys.executable, os.path.join(HERE, "test_explain.py")], cwd=HERE)
     # 체험 등록 + 인쇄(2026-12-09) — 실브라우저 스크립트라 따로 실행한다
     trial = subprocess.run([sys.executable, os.path.join(HERE, "test_trial_print.py")], cwd=HERE)
-    sys.exit(0 if result.wasSuccessful() and extra.returncode == 0 and trial.returncode == 0 else 1)
+    # 세븐 파스텔 UI 표준(2026-12-16) — 실브라우저 1024·390 검사
+    seven = subprocess.run([sys.executable, os.path.join(HERE, "test_seven.py")], cwd=HERE)
+    sys.exit(0 if result.wasSuccessful() and extra.returncode == 0 and trial.returncode == 0
+             and seven.returncode == 0 else 1)

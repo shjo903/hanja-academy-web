@@ -41,11 +41,11 @@ def test_ui_source():
     ui = read("js/ui.js")
 
     combo = view(ui, "viewCombo", "comboResult")
-    check("② 조합식: 해설(fb)이 보기(opts) 앞", before(combo, "      fb +", "'<div class=\"opts\">'"))
+    check("② 조합식: 해설(fb)이 보기(opts) 앞", before(combo, "      fb +", "'<div class=\"opts'"))
     check("② 조합식: 해설이 문제(qtext) 뒤", before(combo, 'class="qtext"', "      fb +"))
 
     ctx = view(ui, "viewCtx", "viewStories")
-    check("④ 문맥: 해설이 보기(ctxopts) 앞", before(ctx, "      fb +", "'<div class=\"ctxopts\">'"))
+    check("④ 문맥: 해설이 보기(ctxopts) 앞", before(ctx, "      fb +", "'<div class=\"ctxopts'"))
     check("④ 문맥: 해설이 문제(qtext) 뒤", before(ctx, '소리는 같은데', "      fb +"))
 
     check("③ 한자어: 해설에 자동 넘김 줄", "quizAutoHtml()" in view(ui, "viewWords", "wordsResult"))

@@ -97,8 +97,10 @@ class UiTest(unittest.TestCase):
         self.open(pg, "#/learn")
         self.assertEqual(self.errors, [])
         self.assertIn("한자끝판왕", pg.title())
+        # 2026-12-16 세븐 파스텔 — 머리는 한 줄(≡·제목·⋯)에 42px 둥근 단추라 44px 보다 조금 높다
         h = pg.eval_on_selector(".top", "el=>Math.round(el.getBoundingClientRect().height)")
-        self.assertEqual(h, 44, "헤더 44px")
+        self.assertTrue(44 <= h <= 68, "머리 한 줄(44~68px): %s" % h)
+        self.assertLessEqual(pg.eval_on_selector_all(".top > button", "e=>e.length"), 3, "머리 단추는 두 개")
         self.assertGreaterEqual(pg.eval_on_selector_all(".charcard", "e=>e.length"), 30)
         self.assertEqual(pg.eval_on_selector_all(".step", "e=>e.length"), 5, "5단계 루프")
         self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), 391, "가로 넘침 없음")
