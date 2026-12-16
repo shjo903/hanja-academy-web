@@ -732,3 +732,17 @@ body.np-open .shell { padding-bottom: 268px !important; }
 
 /* 스크롤바 없는 가로 칩 줄 */
 .filterbar::-webkit-scrollbar, .fbar::-webkit-scrollbar { display: none; }
+
+/* ---------- 9. 인트로(첫 화면) 각진 사각 테두리 ----------
+   2026-12-16 원장님 #85089 — "인트로 ㅇㅇ끝판왕 라운드로 말고 사각으로".
+   한자끝판왕은 로그인 화면이 없어 첫 화면(홈)이 인트로다 —
+   영어끝판왕 첫 화면 카드(border-radius 30/34/26px → 3~4px, 커밋 2d57076)와 같은 톤으로
+   인트로(환영) 카드 · 코카 로고 · 漢 로고 · 체험 등록칸과 그 입력칸을 각진 사각으로 맞춘다.
+   · 뜻이 있는 둥근 모양은 그대로 둔다 — 알약형 버튼·칩, 코카 동그라미.
+   · 본문 학습 화면(글자 카드·문제·게임)의 카드·버튼은 건드리지 않는다. */
+#welcomeCard .wcard { border-radius: 3px; }
+#welcomeCard .wc-h .wc-ic { border-radius: 3px; }
+#welcomeCard .wc-flow .fb { border-radius: 3px; }
+.top .brand .mark { border-radius: 3px; }
+.trialcard { border-radius: 3px; }
+.trialcard .input { border-radius: 3px; }
