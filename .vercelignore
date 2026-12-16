@@ -1,0 +1,19 @@
+# Vercel 에 올리지 않는 것 (2026-12-16) — .gitignore 와 같은 규칙
+screens
+browser
+org.chromium.*
+*.har
+*.crash
+__pycache__
+*.py[cod]
+.venv
+venv
+.cache
+tmp
+*.log
+playwright_chromiumdev_profile-*
+playwright-artifacts-*
+tests
+tools
+.git
+.vercel
