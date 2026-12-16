@@ -1,0 +1,304 @@
+/* ==========================================================================
+   한자끝판왕 · 게임 화면 '3D 파스텔 놀이터' (2026-12-16 원장님 지시 #86175 · #86180)
+   - 글자 학습 화면(스토리·조합식·한자어)의 세븐 파스텔 규칙은 그대로 두고, 게임 화면만
+     입체 게임처럼 올린다. 세븐 파스텔(assets/seven.css) 뒤에 덮어쓰는 파일이라
+     이 한 줄을 빼면 원래 화면으로 돌아간다.
+   - 범위: body.g3d-game — 화면 갈래가 #/games · #/game/* 일 때만 js/ui.js 가 붙인다.
+   - 입체 규칙은 국어끝판왕과 같다(아래 두께 판 + 누르면 내려앉기 + 유리 광택 + 파스텔 무대).
+   - 효과(파티클·점수 팝업·축하 리본)는 js/gamefx.js 가 만든다(.g3d-* 클래스).
+   ========================================================================== */
+
+:root {
+  --g3d-edge: #E2DAF5;
+  --g3d-ink: #3D3557;
+  --g3d-lav: #EFE8FF;
+  --g3d-shadow: 0 12px 26px rgba(90, 74, 148, .13);
+}
+
+/* ---------- 1. 무대 — 파스텔 그라데이션 ---------- */
+body.g3d-game {
+  /* 세븐 파스텔(seven.css)이 body 배경을 !important 로 잠그고 있다 — 같은 !important + 더 구체적인 선택자로 덮는다 */
+  background:
+    radial-gradient(52% 30% at 12% 2%, rgba(255, 255, 255, .95) 0%, rgba(255, 255, 255, 0) 70%),
+    radial-gradient(46% 26% at 92% 8%, rgba(255, 214, 232, .5) 0%, rgba(255, 214, 232, 0) 72%),
+    radial-gradient(40% 24% at 4% 34%, rgba(196, 232, 255, .55) 0%, rgba(196, 232, 255, 0) 74%),
+    radial-gradient(38% 22% at 96% 52%, rgba(205, 245, 222, .48) 0%, rgba(205, 245, 222, 0) 74%),
+    linear-gradient(180deg, #FCF9FF 0%, #F6F4FF 32%, #F2F8FF 66%, #EFFBF4 100%) !important;
+  background-image:
+    radial-gradient(52% 30% at 12% 2%, rgba(255, 255, 255, .95) 0%, rgba(255, 255, 255, 0) 70%),
+    radial-gradient(46% 26% at 92% 8%, rgba(255, 214, 232, .5) 0%, rgba(255, 214, 232, 0) 72%),
+    radial-gradient(40% 24% at 4% 34%, rgba(196, 232, 255, .55) 0%, rgba(196, 232, 255, 0) 74%),
+    radial-gradient(38% 22% at 96% 52%, rgba(205, 245, 222, .48) 0%, rgba(205, 245, 222, 0) 74%),
+    linear-gradient(180deg, #FCF9FF 0%, #F6F4FF 32%, #F2F8FF 66%, #EFFBF4 100%) !important;
+  background-attachment: scroll !important;
+  min-height: 100dvh;
+}
+body.g3d-game .topbar,
+body.g3d-game > .shell > .topbar {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F8F5FF 100%);
+  box-shadow: 0 3px 0 #EAE3FA, 0 8px 18px rgba(90, 74, 148, .08);
+}
+body.g3d-game .gamebox { padding-left: 8px; padding-right: 8px; }
+body.g3d-game .gsub { color: #6A6483; font-weight: 800; }
+
+/* ---------- 2. 게임 고르기 카드 (3D) ---------- */
+body.g3d-game .games { perspective: 900px; }
+body.g3d-game .gamecard {
+  position: relative; overflow: hidden;
+  border: 0; border-radius: 22px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FBFAFF 100%);
+  box-shadow: 0 8px 0 #D9D1EE, 0 18px 30px rgba(90, 74, 148, .16), inset 0 1px 0 #fff;
+  transition: transform .12s ease, box-shadow .12s ease;
+  animation: g3dRise .42s cubic-bezier(.2, .8, .3, 1) both;
+}
+body.g3d-game .gamecard:nth-child(2) { animation-delay: .06s; }
+body.g3d-game .gamecard:active {
+  transform: translateY(6px);
+  box-shadow: 0 2px 0 #D9D1EE, 0 6px 12px rgba(90, 74, 148, .16), inset 0 1px 0 #fff;
+}
+body.g3d-game .gamecard .ic {
+  display: grid; place-items: center;
+  width: 46px; height: 46px; margin: 0 auto 8px; border-radius: 16px; font-size: 24px;
+  background: linear-gradient(180deg, #FFFFFF, #F0EAFF);
+  box-shadow: 0 4px 0 #E0D8F5, inset 0 1px 0 #fff;
+}
+body.g3d-game .gamecard h4 { color: var(--g3d-ink); }
+body.g3d-game .gamecard p { color: #7A7492; }
+@keyframes g3dRise { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+/* ---------- 3. 입체 점수판 (gtop) ---------- */
+body.g3d-game .gtop {
+  display: flex; align-items: center; gap: 8px;
+  margin: 2px 0 8px; padding: 8px 11px; border-radius: 16px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F6F3FF 100%);
+  box-shadow: 0 4px 0 var(--g3d-edge), 0 10px 20px rgba(90, 74, 148, .10), inset 0 1px 0 #fff;
+  color: var(--g3d-ink);
+}
+body.g3d-game .gtop .pill {
+  background: linear-gradient(180deg, #FFFFFF, #EFE9FF); color: #5B3CC4;
+  padding: 4px 11px; border-radius: 999px; font-weight: 900;
+  box-shadow: 0 3px 0 #DCD2F3, inset 0 1px 0 #fff;
+}
+body.g3d-game .gtop .pill b { font-variant-numeric: tabular-nums; }
+body.g3d-game .gtop .sc { font-weight: 900; color: var(--g3d-ink); }
+body.g3d-game .gtop .sc b { color: #6F4A00; }
+body.g3d-game .gtop .tm {
+  font-weight: 900; color: #D8F9E4; font-variant-numeric: tabular-nums;
+  padding: 4px 10px; border-radius: 11px;
+  background: linear-gradient(180deg, #3A3355, #262142);
+  box-shadow: 0 4px 0 #191430, 0 8px 14px rgba(38, 33, 66, .3), inset 0 1px 0 rgba(255, 255, 255, .26);
+  text-shadow: 0 0 8px rgba(140, 255, 190, .5);
+}
+body.g3d-game .gtop .tm.hot {
+  color: #fff;
+  background: linear-gradient(180deg, #FF6FA6, #D91B63);
+  box-shadow: 0 4px 0 #9C0B45, 0 10px 20px rgba(224, 35, 108, .42), inset 0 1px 0 rgba(255, 255, 255, .4);
+}
+/* 점수 칩이 통통 튀는 표시(gamefx 가 .bump 를 붙인다) */
+body.g3d-game #gcScore, body.g3d-game #gmScore { display: inline-block; transition: transform .12s ease; }
+body.g3d-game #gcScore.bump, body.g3d-game #gmScore.bump { animation: g3dScoreBump .34s ease; }
+@keyframes g3dScoreBump { 0% { transform: scale(1); } 40% { transform: scale(1.18) rotate(-2deg); } 100% { transform: scale(1); } }
+
+/* ---------- 4. 무대(arena) — 입체 받침 ---------- */
+body.g3d-game .arena {
+  border: 0; border-radius: 24px;
+  background:
+    radial-gradient(120% 60% at 50% -10%, #FFFFFF 0%, rgba(255, 255, 255, 0) 60%),
+    linear-gradient(180deg, #FFFFFF 0%, #F8F5FF 100%);
+  box-shadow: 0 8px 0 var(--g3d-edge), 0 18px 30px rgba(90, 74, 148, .12), inset 0 1px 0 #fff;
+  padding: 12px 10px;
+}
+
+/* ---------- 5. 부수 합체 — 문제 글자·칸·부품 타일 ---------- */
+body.g3d-game .target {
+  border-radius: 18px;
+  background: linear-gradient(180deg, #FFFDF2 0%, #FFF6DC 100%);
+  box-shadow: inset 0 3px 8px rgba(180, 140, 40, .14), inset 0 -1px 0 #fff;
+  padding: 10px 8px;
+}
+body.g3d-game .target .hz {
+  color: #8A5A00;
+  text-shadow: 0 2px 0 #fff, 0 4px 8px rgba(160, 120, 30, .22);
+}
+body.g3d-game .slot {
+  border: 0; border-radius: 16px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F5F1FF 100%);
+  box-shadow: 0 5px 0 var(--g3d-edge), 0 9px 16px rgba(90, 74, 148, .12), inset 0 2px 5px rgba(90, 74, 148, .10);
+  color: #B9AFD6;
+}
+body.g3d-game .slot.empty { color: #C9BFE4; }
+body.g3d-game .slot.filled {
+  color: #3D3557; background: linear-gradient(180deg, #F6F0FF 0%, #E9DEFF 100%);
+  box-shadow: 0 5px 0 #C9B6F2, 0 0 0 3px #E6DBFF, 0 9px 16px rgba(132, 94, 247, .2), inset 0 1px 0 #fff;
+}
+body.g3d-game .slot.result {
+  background: linear-gradient(180deg, #FFFDF2, #FFF3C9);
+  box-shadow: 0 5px 0 #EBD79A, 0 9px 16px rgba(190, 160, 60, .18), inset 0 1px 0 #fff;
+  color: #C2A85A;
+}
+body.g3d-game .slot.result.done {
+  color: #8A5A00;
+  background: linear-gradient(180deg, #EFFBF3, #D8F5E2);
+  box-shadow: 0 5px 0 #B4E1C6, 0 0 0 3px #D9F2E2, 0 10px 18px rgba(64, 192, 87, .22), inset 0 1px 0 #fff;
+  animation: g3dPop .45s cubic-bezier(.2, .9, .3, 1);
+}
+@keyframes g3dPop { 0% { transform: scale(.86); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+body.g3d-game .eqline .eq { color: #B7A9DC; font-weight: 900; }
+body.g3d-game .tiles .tile {
+  border: 0; border-radius: 16px; color: #2C2A3D;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F6F3FF 100%);
+  box-shadow: 0 6px 0 var(--g3d-edge), 0 11px 18px rgba(90, 74, 148, .14), inset 0 1px 0 #fff;
+  transition: transform .09s ease, box-shadow .09s ease;
+}
+body.g3d-game .tiles .tile:active {
+  transform: translateY(5px);
+  box-shadow: 0 1px 0 var(--g3d-edge), 0 4px 10px rgba(90, 74, 148, .16), inset 0 1px 0 #fff;
+}
+body.g3d-game .tiles .tile.used { opacity: .26; box-shadow: 0 2px 0 var(--g3d-edge); }
+body.g3d-game .tiles .tile.bad { background: linear-gradient(180deg, #FFF3F8, #FFDCE8); color: #9E1B4C; box-shadow: 0 6px 0 #F2BFD2, inset 0 1px 0 #fff; }
+body.g3d-game #gcMsg.combo { font-weight: 900; }
+body.g3d-game #gcMsg.combo.ok { color: #1F6B3D; text-shadow: 0 0 12px rgba(140, 233, 154, .75); }
+body.g3d-game #gcMsg.combo.no { color: #9E1B4C; }
+
+/* ---------- 6. 한자어 짝짓기 — 입체 카드·선·시간 막대 ---------- */
+body.g3d-game .mzbar { height: 13px; border-radius: 999px; background: #EAE4F7; box-shadow: inset 0 3px 5px rgba(86, 72, 140, .22), 0 1px 0 #fff; }
+body.g3d-game .mzbar i {
+  border-radius: 999px;
+  background: linear-gradient(90deg, #B197FC 0%, #7FD1FF 52%, #8CE99A 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .65), 0 0 12px rgba(140, 120, 240, .45);
+}
+body.g3d-game .mzbar.hot i { background: linear-gradient(90deg, #FFA8C5, #E0236C); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .5), 0 0 14px rgba(224, 35, 108, .55); }
+body.g3d-game .mzb { perspective: 800px; }
+body.g3d-game .mzb .mm {
+  position: relative; border: 0; border-radius: 16px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F7F4FF 100%);
+  box-shadow: 0 5px 0 var(--g3d-edge), 0 9px 16px rgba(90, 74, 148, .13), inset 0 1px 0 #fff;
+  transition: transform .09s ease, box-shadow .09s ease, background .16s ease;
+}
+body.g3d-game .mzb .mm::before {
+  content: ""; position: absolute; left: 7px; right: 7px; top: 3px; height: 26%;
+  border-radius: 10px 10px 46% 46%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .66), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+body.g3d-game .mzb .mm:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--g3d-edge), 0 3px 8px rgba(90, 74, 148, .16), inset 0 1px 0 #fff;
+}
+body.g3d-game .mzb .mm.pick {
+  background: linear-gradient(180deg, #F6F0FF 0%, #E9DEFF 100%);
+  transform: translateY(-2px);
+  box-shadow: 0 7px 0 #C9B6F2, 0 0 0 3px #E6DBFF, 0 14px 22px rgba(132, 94, 247, .26), inset 0 1px 0 #fff;
+}
+body.g3d-game .mzb .mm.pick .wc, body.g3d-game .mzb .mm.pick .wq { color: #5B3CC4; }
+body.g3d-game .mzb .mm.on {
+  background: linear-gradient(180deg, #F1FCF5 0%, #D9F2E2 100%);
+  box-shadow: 0 5px 0 #B4E1C6, 0 9px 14px rgba(64, 192, 87, .2), inset 0 1px 0 #fff;
+}
+body.g3d-game .mzb .mm.on .wc, body.g3d-game .mzb .mm.on .wq { color: #1F6B3D; }
+body.g3d-game .mzb .mm.bad {
+  background: linear-gradient(180deg, #FFF3F8 0%, #FFDCE8 100%);
+  box-shadow: 0 5px 0 #F2BFD2, 0 9px 14px rgba(230, 73, 128, .2), inset 0 1px 0 #fff;
+}
+body.g3d-game .mzl-line { stroke-width: 5; filter: drop-shadow(0 2px 3px rgba(64, 192, 87, .45)); }
+body.g3d-game .mzmsg { color: #6A6483; font-weight: 900; }
+body.g3d-game .mzmsg.big { color: #4A3F7A; }
+
+/* ---------- 7. 결과 — 3D 시상대 ---------- */
+body.g3d-game .arena.gresult {
+  position: relative; overflow: hidden;
+  background:
+    radial-gradient(120% 70% at 50% -10%, #FFF6DA 0%, rgba(255, 246, 218, 0) 60%),
+    linear-gradient(180deg, #FFFFFF 0%, #F8F4FF 60%, #EEFBF3 100%);
+  box-shadow: 0 10px 0 var(--g3d-edge), 0 22px 36px rgba(90, 74, 148, .16), inset 0 1px 0 #fff;
+  animation: g3dRise .5s cubic-bezier(.2, .8, .3, 1) both;
+}
+body.g3d-game .arena.gresult .big {
+  color: #4A3F7A; letter-spacing: -.5px;
+  text-shadow: 0 3px 0 #fff, 0 8px 16px rgba(90, 74, 148, .18);
+}
+body.g3d-game .btn {
+  box-shadow: 0 3px 0 #E2DCF0, 0 6px 12px rgba(90, 74, 148, .10), inset 0 1px 0 #fff;
+  transition: transform .09s ease, box-shadow .09s ease;
+}
+body.g3d-game .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #E2DCF0, 0 3px 8px rgba(90, 74, 148, .12); }
+body.g3d-game .btn.primary {
+  background: linear-gradient(180deg, #B9A2FF, #7C5CF0); color: #fff;
+  box-shadow: 0 5px 0 #5B3CC4, 0 10px 18px rgba(124, 92, 240, .3), inset 0 1px 0 rgba(255, 255, 255, .5);
+  text-shadow: 0 1px 2px rgba(50, 30, 90, .35);
+}
+body.g3d-game .btn.primary:active { transform: translateY(4px); box-shadow: 0 1px 0 #5B3CC4, 0 4px 10px rgba(124, 92, 240, .28); }
+
+/* ---------- 8. 효과 레이어 (js/gamefx.js) ---------- */
+.g3d-fx { position: fixed; inset: 0; pointer-events: none; z-index: 9990; overflow: hidden; }
+.g3d-fx canvas { position: absolute; inset: 0; display: block; }
+.g3d-pop {
+  position: absolute; transform: translate(-50%, -50%);
+  font-weight: 900; font-size: 22px; letter-spacing: -.5px; white-space: nowrap;
+  color: #2E7C4F; text-shadow: 0 2px 0 #fff, 0 0 14px rgba(140, 233, 154, .9);
+  animation: g3dPopUp 1.05s cubic-bezier(.2, .8, .3, 1) forwards;
+}
+.g3d-pop.no { color: #B4255F; text-shadow: 0 2px 0 #fff, 0 0 14px rgba(255, 168, 197, .9); }
+@keyframes g3dPopUp {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.6); }
+  28% { opacity: 1; transform: translate(-50%, -60%) scale(1.12); }
+  100% { opacity: 0; transform: translate(-50%, -150%) scale(1); }
+}
+.g3d-combo {
+  position: absolute; left: 50%; top: 16%;
+  transform: translate(-50%, -50%);
+  padding: 8px 20px; border-radius: 999px; white-space: nowrap;
+  font-weight: 900; font-size: 20px; color: #8A4A00;
+  background: linear-gradient(180deg, #FFF3CF, #FFC978);
+  box-shadow: 0 6px 0 #E0922F, 0 14px 26px rgba(224, 146, 47, .38), inset 0 1px 0 #fff;
+  animation: g3dComboIn .9s cubic-bezier(.2, .9, .3, 1) forwards;
+}
+.g3d-combo b { font-size: 24px; }
+@keyframes g3dComboIn {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.5) rotate(-6deg); }
+  30% { opacity: 1; transform: translate(-50%, -50%) scale(1.14) rotate(2deg); }
+  70% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0); }
+  100% { opacity: 0; transform: translate(-50%, -90%) scale(.96); }
+}
+.g3d-clear {
+  position: absolute; left: 50%; top: 30%;
+  transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 13px 24px; border-radius: 22px; white-space: nowrap;
+  background: linear-gradient(160deg, rgba(255, 255, 255, .98), rgba(246, 240, 255, .96));
+  box-shadow: 0 12px 0 #E3D8FF, 0 26px 44px rgba(90, 74, 148, .28), inset 0 2px 0 #fff;
+  animation: g3dClearIn 1.6s cubic-bezier(.2, .9, .3, 1) forwards;
+}
+.g3d-clear-t {
+  font-size: 27px; font-weight: 900; letter-spacing: .02em;
+  background: linear-gradient(180deg, #845EF7, #4C6EF5 55%, #F06595);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 3px 0 rgba(255, 255, 255, .9));
+}
+.g3d-clear-s { font-size: 14px; font-weight: 900; color: #7A6E9C; }
+@keyframes g3dClearIn {
+  0% { opacity: 0; transform: translate(-50%, -40%) scale(.72) rotate(-4deg); }
+  18% { opacity: 1; transform: translate(-50%, -50%) scale(1.06) rotate(1deg); }
+  30% { transform: translate(-50%, -50%) scale(1) rotate(0); }
+  78% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -70%) scale(.94); }
+}
+
+/* ---------- 9. 줄어든 움직임 · 좁은 폰 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  body.g3d-game .gamecard, body.g3d-game .arena.gresult,
+  body.g3d-game #gcScore.bump, body.g3d-game #gmScore.bump { animation: none !important; }
+  body.g3d-game .gamecard:active, body.g3d-game .btn:active,
+  body.g3d-game .mzb .mm:active, body.g3d-game .tiles .tile:active { transform: none; }
+}
+@media (max-width: 480px) {
+  body.g3d-game .gamebox { padding-left: 6px; padding-right: 6px; }
+  body.g3d-game .gtop { padding: 7px 9px; border-radius: 15px; }
+  body.g3d-game .gtop .tm { padding: 3px 8px; }
+  body.g3d-game .arena { border-radius: 20px; padding: 10px 8px; }
+  body.g3d-game .gamecard { border-radius: 20px; }
+  .g3d-pop { font-size: 19px; }
+  .g3d-combo { font-size: 17px; padding: 7px 16px; }
+  .g3d-combo b { font-size: 21px; }
+  .g3d-clear-t { font-size: 25px; }
+}

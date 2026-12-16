@@ -2105,6 +2105,9 @@
     if (name === "quiz") t = sub === "words" ? "green" : (sub === "context" ? "orange" : "blueberry");
     if (t) document.body.setAttribute("data-tone", t);
     else document.body.removeAttribute("data-tone");
+    /* 2026-12-16 원장님 #86175·#86180 — 게임 화면에만 '3D 파스텔 놀이터' 스킨(assets/game3d.css)을 입힌다.
+       다른 화면(글자·학습·복습)은 세븐 파스텔 그대로 — 이 클래스 하나로 범위가 갈린다. */
+    try { document.body.classList.toggle("g3d-game", name === "game" || name === "games"); } catch (e) {}
   }
 
   function route() {

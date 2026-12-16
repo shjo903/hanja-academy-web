@@ -7,6 +7,13 @@
 
   function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]; }); }
+  /* 🎮 3D 파스텔 연출 (2026-12-16 원장님 #86175·#86180) — 파티클·점수 팝업은 js/gamefx.js 가 맡는다.
+     화면이 없거나 연출이 막혀 있으면 gamefx 쪽에서 조용히 넘어간다(게임 진행에는 영향 없음). */
+  function fx(how) {
+    var F = global.GameFX;
+    if (!F || !F[how]) return;
+    try { F[how].apply(F, Array.prototype.slice.call(arguments, 1)); } catch (e) { }
+  }
 
   /* ---------------- 부수 합체 게임 ---------------- */
   function combo(root, opts) {
@@ -78,7 +85,8 @@
       var d = st.data;
       var a = st.slots.slice().sort().join(""), b = d.need.slice().sort().join("");
       if (a === b) {
-        st.score += 10 + st.combo * 2;
+        var gain = 10 + st.combo * 2;
+        st.score += gain;
         st.combo++;
         st.bestCombo = Math.max(st.bestCombo, st.combo);
         st.solved.push(d.target);
@@ -86,6 +94,8 @@
         try { S.learn(d.target); } catch (e) { }
         updateHud();
         paint();
+        /* 연출은 paint 뒤에 — 점수 칩(#gcScore)이 새로 그려진 다음에 붙어야 튐 표시가 보인다 */
+        fx('ok', gain, st.combo);
         /* 합쳐진 완성 글자를 눈에 담을 시간 — 2초 이상 머문다(원장님 지시 "체류 시간 2초 이상"). */
         st.lock = true;
         nextTimer = setTimeout(function () {
@@ -96,6 +106,7 @@
         st.lastOk = false;
         updateHud();
         paint();
+        fx('no');
         /* 정답을 읽을 시간을 주고 다음 문제로 */
         st.lock = true;
         setTimeout(function () {
@@ -118,6 +129,7 @@
     function finish() {
       st.done = true;
       clearInterval(timer);
+      fx('result', st.score, false);
       root.innerHTML = '<div class="arena gresult">' +
         '<div class="big">' + st.score + "점</div>" +
         "<p>" + st.round + "문제 중 " + st.solved.length + "개 합체 · 최고 " + st.bestCombo + "콤보</p>" +
@@ -321,8 +333,10 @@
         st.flash = { ok: true, left: l, right: r };
         st.msg = done ? "✅ " + st.left.length + "쌍 완성!"
           : (st.combo >= 2 ? "🔥 " + st.combo + "연속! " : "✅ 짝! ") + it.mean;
-        if (done) return clearBoard();
-        return paint();
+        if (done) { fx('ok', MATCH_PAIR_SCORE, st.combo); return clearBoard(); }
+        paint();
+        fx('ok', MATCH_PAIR_SCORE, st.combo);
+        return;
       }
       /* 오답 — 빨간 흔들림 + 시간·점수 감점, 같은 판에서 다시 */
       st.misses += 1;
@@ -333,6 +347,7 @@
       st.msg = "😣 짝이 아니에요 · 시간 −1초 · 점수 −" + MATCH_PENALTY_SCORE;
       st.locked = true;
       paint();
+      fx('no');
       afterTimer = setTimeout(function () {
         if (st.done) return;
         st.locked = false; st.flash = null;
@@ -346,6 +361,7 @@
       st.score += MATCH_CLEAR_BONUS + (st.leftMs >= 0 ? Math.min(20, Math.round(st.leftMs / 1000)) : 0);
       st.locked = true;
       st.msg = "🎉 " + st.left.length + "쌍 완성 · +" + MATCH_CLEAR_BONUS + "점 · 다음 판 준비!";
+      fx('boardClear', MATCH_CLEAR_BONUS);
       paint();
       afterTimer = setTimeout(function () {
         if (st.done) return;
@@ -360,6 +376,7 @@
       st.done = true;
       clearInterval(tick);
       clearTimeout(afterTimer);
+      fx('result', st.score, false);
       var body = "";
       if (st.left.length) {
         for (var i = 0; i < st.left.length; i++) if (!st.linked[st.left[i].pair]) body += st.left[i].hanja + " ";
