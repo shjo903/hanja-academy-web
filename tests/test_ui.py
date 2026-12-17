@@ -1279,20 +1279,20 @@ class UiTest(unittest.TestCase):
 
     # ---------- 2026-12-07 원장님 UI 개편 (#34410·#34485·#34466·#34541·#34565) ----------
     def test_hanja_brush_font(self):
-        """한자 글씨체가 서예풍(굵은 명조)으로 바뀌었다 — 앱에 담은 HanjaBrush 를 실제로 쓴다."""
+        """한자 글씨체가 Yuji Syuku(2026-12-17 원장님 지시) — 앱에 담은 글꼴을 실제로 쓴다."""
         pg = self.page()
         self.open(pg, "#/char/" + quote("足"))
-        ok = pg.evaluate("document.fonts.check('40px HanjaBrush')")
-        self.assertTrue(ok, "HanjaBrush 글꼴이 올라왔다")
+        ok = pg.evaluate("document.fonts.check('40px YujiSyuku')")
+        self.assertTrue(ok, "YujiSyuku 글꼴이 올라왔다")
         info = pg.evaluate("""() => {
           function fam(sel){ var e=document.querySelector(sel); if(!e) return null; var s=getComputedStyle(e);
             return {fam:s.fontFamily, w:e.getBoundingClientRect().width, h:e.getBoundingClientRect().height}; }
           return {big:fam('.chead .big'), node:fam('.node.center .zc'), size:parseFloat(getComputedStyle(document.querySelector('.chead .big')).fontSize)};
         }""")
-        self.assertIn("HanjaBrush", info["big"]["fam"], "글자 타일이 한자 서예 글꼴")
-        self.assertIn("HanjaBrush", info["node"]["fam"], "마인드맵 한자도 같은 글꼴")
+        self.assertIn("YujiSyuku", info["big"]["fam"], "글자 타일이 한자 서예 글꼴")
+        self.assertIn("YujiSyuku", info["node"]["fam"], "마인드맵 한자도 같은 글꼴")
         self.assertGreaterEqual(info["size"], 38, "글자 타일 한자 크기")
-        # 굵기 — Noto Serif Black 낱자(足)가 실제로 그려진다(빈 네모·두부 아님)
+        # 낱자(足)가 실제로 그려진다(빈 네모·두부 아님)
         tofu = pg.evaluate("""() => {
           var e = document.querySelector('.chead .big');
           return e.scrollWidth <= e.clientWidth + 1;

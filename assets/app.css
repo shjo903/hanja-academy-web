@@ -14,14 +14,31 @@
   --r:18px;
   --fs:16px;
   --sans:"Pretendard","Noto Sans CJK KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
-  --serif:"HanjaBrush","Noto Serif CJK KR","Nanum Myeongjo","Apple SD Gothic Neo",serif;
+  /* 한자 전용 글꼴 묶음 — 한글·영문에는 걸리지 않는다(@font-face 의 unicode-range).
+     --serif    : 한자만 있는 자리(글자 타일·마인드맵·부품 칩)
+     --hanja-font: 글자 배지(홈 한 줄 카드)처럼 예전부터 이 이름으로 잡혀 있던 자리
+     본문(body)은 --hanja + --sans 순서 — 한 문장 안의 한자만 Yuji 로, 한글은 Pretendard 그대로. */
+  --hanja:"YujiSyuku","HanjaFallback";
+  --serif:"YujiSyuku","HanjaFallback","Noto Serif CJK KR","Nanum Myeongjo","Apple SD Gothic Neo",serif;
+  --hanja-font:var(--serif);
 }
-/* 한자 글씨체 — 2026-12-07 원장님 지시 "더 굵고 힘 있는 서예(붓글씨/해서체·궁서/명조 계열)".
-   Noto Serif CJK KR Black 을 앱에 나오는 한자(2,149자)만 골라 담았다(455KB).
-   unicode-range 로 한자에만 걸리므로 한글·영문은 원래 글꼴을 그대로 쓴다. */
+/* 한자 글씨체 — 2026-12-17 원장님 지시 "한자 표시 폰트를 전부 Yuji Syuku(단정한 서예 붓글씨)로".
+   · yuji-syuku.woff2 — 구글 글꼴 Yuji Syuku 에서 이 앱에 나오는 한자 2,350자만 골라 담았다(1.2MB).
+     글꼴을 바깥(구글)에서 받지 않고 앱 안에 두어, 태블릿에서 인터넷이 느리거나 끊겨도 한자가 그대로 뜬다.
+   · unicode-range 로 한자에만 걸리므로 한글·영문은 원래 글꼴을 그대로 쓴다.
+   · Yuji Syuku 는 일본 서체라 說·內·歲·稅·戶·畵·疒 같은 76자가 없다. 그 글자만 hanja-fallback.woff2
+     (Noto Serif CJK KR)로 넘어간다 — 굵기가 비슷해 한 문장 안에서도 튀지 않는다.
+   · 다시 만들 때: python3 tools/make_font_yuji.py */
 @font-face{
-  font-family:"HanjaBrush";
-  src:url("fonts/hanja-brush.woff2") format("woff2");
+  font-family:"YujiSyuku";
+  src:url("fonts/yuji-syuku.woff2") format("woff2");
+  font-weight:100 900;
+  font-display:swap;
+  unicode-range:U+3400-9FFF,U+F900-FAFF,U+3000-303F,U+FF00-FFEF;
+}
+@font-face{
+  font-family:"HanjaFallback";
+  src:url("fonts/hanja-fallback.woff2") format("woff2");
   font-weight:100 900;
   font-display:swap;
   unicode-range:U+3400-9FFF,U+F900-FAFF,U+3000-303F,U+FF00-FFEF;
@@ -29,7 +46,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
 body{
-  font-family:var(--sans);
+  font-family:var(--hanja),var(--sans);
   background:
     radial-gradient(900px 420px at 8% -6%, var(--acc-glow) 0%, var(--bg) 62%),
     radial-gradient(700px 360px at 100% 0%, #FBF3E4 0%, var(--bg) 60%),
@@ -773,9 +790,9 @@ p{margin:0}
 /* =====================================================================
    2026-12-08 3대 분류(자연·인간·생활) 전면 개편
    - 피클처럼 심플하게: 머리에는 `=` 서랍과 ✋ 만, 본창은 글자판이 최대한 넓게.
-   - 기본 글씨는 명조(붓글씨 HanjaBrush), 서랍에서 고딕으로 바꿀 수 있다.
+   - 기본 글씨는 서예 붓글씨(Yuji Syuku), 서랍에서 고딕으로 바꿀 수 있다.
    ===================================================================== */
-body.gothic{--serif:var(--sans)}
+body.gothic{--hanja:var(--sans); --serif:var(--sans); --hanja-font:var(--sans)}
 .top .dbtn{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;gap:0;background:rgba(255,255,255,.16)}
 .top .dbtn i{display:block;width:15px;height:2px;border-radius:2px;background:#fff}
 .top .dbtn i+i{margin-top:4px}

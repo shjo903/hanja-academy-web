@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 """한자 글씨체(assets/fonts/hanja-brush.woff2) 만들기 — 2026-12-07.
 
+2026-12-17 부터 앱의 한자 글꼴은 Yuji Syuku 다 — tools/make_font_yuji.py 를 쓴다.
+이 스크립트는 옛 굵은 명조(Noto Serif CJK KR Black)본이 다시 필요할 때만 쓰는 기록용이다.
+
 원장님 지시(#34485): "한자 표시 폰트를 지금보다 더 굵고 힘 있는 서예(붓글씨/해서체·궁서/명조 계열) 느낌으로".
 
 - 원본: Noto Serif CJK KR Black (OFL, 24MB) — 굵은 명조(해서) 계열이라 노안에도 획이 또렷하다.

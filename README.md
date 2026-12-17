@@ -24,7 +24,7 @@
   뜻 · 낱자 훈음 · 특징/예문이 열린다(`#/char/醉` → 滿醉·麻醉…).
 - **화면**: 홈 상단 오늘의 글자 배너 제거, 왼쪽 위 `=` 서랍 · 오른쪽 위 `✋` 손바닥, 본창 최대화.
   옛 5단계 홈은 `#/learn` 으로 남겼다.
-- **글꼴**: 한자는 기본 **명조(붓글씨) HanjaBrush**(Noto Serif CJK KR Black 부분집합 · 로컬 501KB),
+- **글꼴**: 한자는 기본 **Yuji Syuku**(단정한 서예 붓글씨 · 구글 글꼴에서 앱에 나오는 2,350자만 골라 앱 안에 담았다 · 1.2MB),
   서랍에서 **고딕**으로 전환(기기에 저장).
 - **인쇄**: 서랍 → `지금 주제 단어장 인쇄`(`#/print`) · `window.print()` + `@media print`.
 - **발음(카톡 인앱)**: 인앱 브라우저는 `speechSynthesis` 가 막혀 있어 `api/tts`(Vercel 함수)가
@@ -73,12 +73,16 @@
 > 원장님 요청 묶음 `#34410 · #34431 · #34485 · #34466 · #34506 · #34517 · #34541 · #34552 · #34565`
 > (`work/backlog_daily.md`). 전·후 화면은 `downloads/hanja-redesign/` 에 있다.
 
-### 1) 한자 글씨체 — 굵은 서예(해서·명조)체
+### 1) 한자 글씨체 — Yuji Syuku(단정한 서예 붓글씨)
 
-- `assets/fonts/hanja-brush.woff2` (445KB) — **Noto Serif CJK KR Black** 을 앱에 나오는 한자 2,149자만 골라 담았다.
+- `assets/fonts/yuji-syuku.woff2` (1.2MB) — 구글 글꼴 **Yuji Syuku** 에서 앱에 나오는 한자 2,350자만 골라 담았다.
   지금까지는 기기 기본 명조(Regular)라 획이 가늘었다. 이제 모든 한자(글자 타일·마인드맵 동그라미·부품 칩·한자어·게임 타일)가
   굵고 힘 있는 붓글씨 느낌으로 나온다. **한글·영문은 담지 않았고**, CSS `unicode-range` 로 한자에만 걸리므로 한글은 원래 글꼴 그대로다.
-- 다시 만들기: `python3 tools/make_font.py` (원본 OTF는 `tmp/` 에 내려받아 둔다 · `pip install fonttools brotli`).
+- `assets/fonts/hanja-fallback.woff2` (16KB) — Yuji Syuku(일본 서체)에 아예 없는 한자 76자
+  (說·內·歲·稅·戶·畵와 부수 모양 亻·扌·氵·辶·艹·忄 등)를 Noto Serif CJK KR Regular 로 담았다.
+  이 글자만 두 번째 글꼴로 넘어간다. 굵기가 비슷해 한 문장 안에서도 튀지 않는다.
+- 글꼴을 구글에서 매번 받지 않고 앱 안에 두므로 태블릿에서 인터넷이 느리거나 끊겨도 한자가 그대로 뜬다.
+- 다시 만들기: `python3 tools/make_font_yuji.py` (`pip install fonttools brotli`).
 
 ### 2) 글자 머리 — 한 줄로
 
@@ -241,7 +245,8 @@ hanja-academy-web/
   data/derived.js            파생 한자 86 (부품/역할·마인드맵 중심·같은 훈 묶음·한자어)
   data/words.js              한자어 보강판 (글자마다 실생활·교과 빈출 4~6개 → 모두 507개)
   data/plus.js               부수별 파생 확충분 42자 + 그 한자어·영단어·여러 뜻·낱자 훈음 (2026-12-07 · tools/build_plus.py 가 만든다)
-  assets/fonts/hanja-brush.woff2  한자 서예체(Noto Serif CJK KR Black 부분집합 2,149자 · tools/make_font.py)
+  assets/fonts/yuji-syuku.woff2  한자 서예체 Yuji Syuku 부분집합 2,350자 (tools/make_font_yuji.py)
+  assets/fonts/hanja-fallback.woff2  Yuji Syuku 에 없는 한자 76자 (Noto Serif CJK KR · 같은 도구)
   data/extras.js             주제·급수·이야기 카드·동음이의어·낱자 gloss + 교과서 어휘 우선순위(HANJA_WORD_FIRST) + HANJA_DATA 조립
   data/collections.js        비슷한 글자 82묶음 · 헷갈리는 말 16 · 한 글자 두 뜻 9 (원장님 블로그·81칸 자료)
   data/soundheads.js         소리글자(성부) 55낱자 · 소리 갈래별 글자 331자 (소리글자모음.hwp)

@@ -260,7 +260,7 @@
   function wordToggleHTML() {
     return '<button class="link small wtoggle" data-act="wordall">' + (ui.wordAll ? "모두 가리기" : "모두 보기") + "</button>";
   }
-  /* 글꼴 — 기본은 명조(붓글씨) HanjaBrush, 서랍에서 고딕으로 바꾸면 body.gothic */
+  /* 글꼴 — 기본은 서예 붓글씨(Yuji Syuku), 서랍에서 고딕으로 바꾸면 body.gothic */
   function applyFont() {
     try {
       document.body.classList.toggle("gothic", (S.settings().font || "serif") === "gothic");

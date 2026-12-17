@@ -230,14 +230,14 @@ class TaxUiTest(unittest.TestCase):
         pg.wait_for_timeout(350)
         self.assertIn("gothic", pg.evaluate("document.body.className"))
         fam = pg.evaluate("getComputedStyle(document.querySelector('.hz .hc')).fontFamily")
-        self.assertNotIn("HanjaBrush", fam, "고딕으로 바꾸면 한자도 고딕")
+        self.assertNotIn("YujiSyuku", fam, "고딕으로 바꾸면 한자도 고딕")
         pg.click('[data-act="drawer"]')
         pg.wait_for_timeout(300)
         pg.click('[data-act="font"][data-v="serif"]')
         pg.wait_for_timeout(300)
         self.assertNotIn("gothic", pg.evaluate("document.body.className"))
-        self.assertIn("HanjaBrush", pg.evaluate("getComputedStyle(document.querySelector('.hz .hc')).fontFamily"))
-        self.assertTrue(pg.evaluate("document.fonts.check('30px HanjaBrush')"))
+        self.assertIn("YujiSyuku", pg.evaluate("getComputedStyle(document.querySelector('.hz .hc')).fontFamily"))
+        self.assertTrue(pg.evaluate("document.fonts.check('30px YujiSyuku')"))
 
     def test_hand_sheet(self):
         pg = self.page()
