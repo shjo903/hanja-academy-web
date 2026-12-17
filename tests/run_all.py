@@ -32,5 +32,7 @@ if __name__ == "__main__":
     seven = subprocess.run([sys.executable, os.path.join(HERE, "test_seven.py")], cwd=HERE)
     # 게임 화면 3D 파스텔 스킨(2026-12-16 원장님 #86175·#86180)
     game3d = subprocess.run([sys.executable, os.path.join(HERE, "test_game3d.py")], cwd=HERE)
+    # 한자 글꼴 Yuji Syuku(2026-12-17) — 화면마다 한자 요소가 모두 이 글꼴인지
+    font = subprocess.run([sys.executable, os.path.join(HERE, "test_font.py")], cwd=HERE)
     sys.exit(0 if result.wasSuccessful() and extra.returncode == 0 and trial.returncode == 0
-             and seven.returncode == 0 and game3d.returncode == 0 else 1)
+             and seven.returncode == 0 and game3d.returncode == 0 and font.returncode == 0 else 1)
