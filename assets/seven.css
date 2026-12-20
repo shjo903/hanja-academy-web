@@ -744,3 +744,8 @@ body.np-open .shell { padding-bottom: 268px !important; }
 .top .brand .mark { border-radius: 3px; }
 .trialcard { border-radius: 3px; }
 .trialcard .input { border-radius: 3px; }
+
+/* 2026-12-20 — 코카 마스코트를 금빛 세잎매듭 로고로 통일 */
+.top .brand img.mark { background: transparent !important; box-shadow: none !important; object-fit: contain; padding: 0; }
+#welcomeCard .wc-ic { background: transparent; box-shadow: none; }
+#welcomeCard .wc-h .wc-ic .sev-logo { width: 100%; height: 100%; object-fit: contain; display: block; }

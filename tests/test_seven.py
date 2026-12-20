@@ -86,8 +86,8 @@ def run(pg, label, vw, vh):
        pg.evaluate("getComputedStyle(document.querySelector('.shell')).maxWidth"))
     ok("[%s] 가로 넘침 없음(홈)" % label, pg.evaluate("document.documentElement.scrollWidth") <= vw,
        pg.evaluate("document.documentElement.scrollWidth"))
-    ok("[%s] 첫 화면 인트로 카드에 코카 마스코트" % label,
-       bool(pg.query_selector("#welcomeCard .sev-coka")))
+    ok("[%s] 첫 화면 인트로 카드에 금빛 세잎매듭 로고" % label,
+       bool(pg.query_selector("#welcomeCard .wc-ic img")))
     # 2026-12-16 원장님 #85089 — 인트로는 둥근 라운드 대신 각진 사각(영어끝판왕 커밋 2d57076과 같은 톤)
     ok("[%s] 인트로 카드 각진 사각(4px 이하)" % label,
        pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.wcard')).borderRadius)") <= 4,

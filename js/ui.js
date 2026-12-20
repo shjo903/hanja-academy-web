@@ -479,7 +479,7 @@
       topbar("한자끝판왕") +
       '<div class="shell home">' +
       '<div class="hero">' +
-      '<img class="koka" src="assets/mascot-coka.png" alt="학원 마스코트 고양이 코카">' +
+      '<img class="koka" src="assets/icon-192.png" alt="공부끝판王">' +
       '<div class="htxt"><div class="pick">오늘의 한자</div>' +
       "<h2>" + esc(next ? next.c + " · " + next.hun + " " + next.eum : "한자 여행을 시작해요") + "</h2>" +
       "<p>" + esc(next ? (next.kind === "basic" ? "이 글자가 어디서 왔는지부터 볼까요?" : "부품의 뜻과 소리로 풀어 봐요.") : "") + "</p></div>" +
@@ -703,7 +703,7 @@
   function miniTop() {
     return '<header class="top mtop">' +
       '<button class="mtool" data-act="drawer" type="button" aria-label="메뉴 열기" title="오늘 — 학습 트랙 · 급수 · 복습">≡</button>' +
-      '<div class="brand"><div class="mark">漢</div><div class="unit">한자끝판왕</div></div>' +
+      '<div class="brand"><img class="mark" src="assets/icon-192.png" alt="공부끝판王"><div class="unit">한자끝판왕</div></div>' +
       '<button class="mtool" data-act="more" type="button" aria-label="더 보기" title="내 정보 — 글꼴 · 인쇄 · 도움말 · 선생님 호출">⋯</button>' +
       '</header>';
   }
@@ -748,7 +748,7 @@
     var hello = name ? "안녕 " + esc(name) + "! 오늘도 한자어 읽는 힘을 키워 보자~ 화이팅"
                      : "안녕하세요! 오늘도 한자어 읽는 힘을 키워 보자~ 화이팅";
     return '<div id="welcomeCard"><div class="wcard">' +
-      '<div class="wc-h"><span class="wc-ic"><img class="sev-coka" src="assets/mascot-coka-cut.png" alt="학원 마스코트 고양이 코카"></span><b>' + title + "</b></div>" +
+      '<div class="wc-h"><span class="wc-ic"><img class="sev-logo" src="assets/icon-192.png" alt="공부끝판王"></span><b>' + title + "</b></div>" +
       '<div class="wc-hello">' + hello + "</div>" +
       '<div class="wc-flow">' +
         flow("누적오답", due ? due + "자" : "없음", due > 0, "reviewstart") +
