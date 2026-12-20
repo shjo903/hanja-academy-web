@@ -195,8 +195,12 @@ def run(pg, label, vw, vh):
     if mark["circle"]:
         cw = float(mark["w"].replace("px", "") or 0)
         ch = float(mark["h"].replace("px", "") or 0)
-        ok("[%s] 동그라미는 1.52:1 가로 타원(최대 290×192)" % label,
-           170 <= cw <= 320 and ch > 0 and 1.45 <= (cw / ch) <= 1.62, mark)
+        ok("[%s] 동그라미는 1:1 손그림(최대 240×240)" % label,
+           110 <= cw <= 245 and ch > 0 and 0.95 <= (cw / ch) <= 1.05, mark)
+        img = pg.evaluate("""()=>{var i=document.querySelector('.quizbox .pencil-mark img');
+            return i?{src:i.getAttribute('src'), ok:i.complete && i.naturalWidth>0}:null;}""")
+        ok("[%s] 동그라미 그림 = red_pencil_circle.png 로드됨" % label,
+           bool(img and img["src"] == "assets/red_pencil_circle.png" and img["ok"]), img)
     ok("[%s] 채점하면 화면 맨 위로" % label, pg.evaluate("window.scrollY") <= 4,
        pg.evaluate("window.scrollY"))
     geo2 = pg.evaluate("""()=>{var t=document.querySelector('.opt.right').getBoundingClientRect(),
@@ -215,6 +219,10 @@ def run(pg, label, vw, vh):
     ok("[%s] 오답이면 색연필 별표" % label, star["on"], star)
     if star["on"]:
         ok("[%s] 별표는 정사각(115~225px)" % label, 115 <= star["w"] <= 225, star["w"])
+        simg = pg.evaluate("""()=>{var i=document.querySelector('.quizbox .star-mark img');
+            return i?{src:i.getAttribute('src'), ok:i.complete && i.naturalWidth>0}:null;}""")
+        ok("[%s] 별표 그림 = red_pencil_star.png 로드됨" % label,
+           bool(simg and simg["src"] == "assets/red_pencil_star.png" and simg["ok"]), simg)
     pg.evaluate("window.__hanjaExplainClose()")   # 다음 문제로 넘어갈 때 닫히며 기록된다
     pg.wait_for_timeout(200)
     ok("[%s] 오답 해설 읽기 시간이 기록된다" % label,
