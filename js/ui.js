@@ -79,7 +79,7 @@
       (opts.back
         ? '<button class="back" data-act="back" aria-label="뒤로" title="뒤로">←</button>'
         : '<button class="dbtn" data-act="drawer" aria-label="메뉴 열기" title="메뉴"><i></i><i></i></button>') +
-      '<div class="brand"><span class="unit">' + esc(title) + "</span></div>" +
+      '<div class="brand"><span class="unit' + (title === '한자끝판왕' ? ' brush-brand-unit' : '') + '">' + esc(title) + "</span></div>" +
       '<span class="spacer"></span>' +
       '<button class="hbtn morebtn" data-act="' + (opts.back ? "qmore" : "more") + '" aria-label="더 보기" title="더 보기">⋯</button>' +
       "</header>";
@@ -703,7 +703,7 @@
   function miniTop() {
     return '<header class="top mtop">' +
       '<button class="mtool" data-act="drawer" type="button" aria-label="메뉴 열기" title="오늘 — 학습 트랙 · 급수 · 복습">≡</button>' +
-      '<div class="brand"><img class="mark" src="assets/icon-192.png" alt="공부끝판王"><div class="unit">한자끝판왕</div></div>' +
+      '<div class="brand"><img class="mark" src="assets/icon-192.png" alt="공부끝판王"><div class="unit brush-brand-unit">한자끝판왕</div></div>' +
       '<button class="mtool" data-act="more" type="button" aria-label="더 보기" title="내 정보 — 글꼴 · 인쇄 · 도움말 · 선생님 호출">⋯</button>' +
       '</header>';
   }

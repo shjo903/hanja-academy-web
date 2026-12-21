@@ -1,0 +1,40 @@
+/* ==========================================================================
+   한자끝판왕 — 금빛 갈필 붓글씨 타이틀 (2026-12-21 전 과목 앱 통일)
+   --------------------------------------------------------------------------
+   · 머리 브랜드 타이틀(.brush-brand-unit — topbar('한자끝판왕') · 미니앱 홈 머리):
+     투명 PNG(brush_title_hanja.png)를 글자 자리에 겹쳐 보여 준다.
+     (요소의 글자는 그대로 두고 font-size:0 으로 숨긴다 — 스크린리더·검색에는 앱 이름이 남는다)
+   · 대표 제목(서랍 머리 · 오늘의 학습 카드 · 초등 입문 안내): 로컬 붓글씨 웹폰트 BrushTitle
+     (East Sea Dokdo, SIL OFL) — 외부 CDN 없음.
+   본문·문제·보기·한자 글꼴(Yuji Syuku)·수식·숫자 글꼴은 건드리지 않는다.
+   ========================================================================== */
+@font-face{
+  font-family:'BrushTitle';
+  src:url('fonts/BrushTitle.woff2') format('woff2');
+  font-weight:400; font-style:normal; font-display:swap;
+}
+
+/* 1) 머리 브랜드 타이틀 — [배지] 한자끝판王 */
+.top .unit.brush-brand-unit{
+  display:block; flex:0 0 auto; height:30px; width:auto; aspect-ratio:588/160;
+  font-size:0; line-height:0; letter-spacing:0; color:transparent;
+  background:url('brush_title_hanja.png') left center/contain no-repeat;
+  overflow:hidden; white-space:nowrap;
+}
+@media (max-width:480px){ .top .unit.brush-brand-unit{height:26px;} }
+
+/* 2) 서랍 머리 — 한자끝판왕 */
+.drawer .dhead b, .dhead b{
+  font-family:'BrushTitle','East Sea Dokdo',cursive; font-weight:400;
+  font-size:24px; letter-spacing:0; line-height:1.1; color:#7A4B06;
+}
+
+/* 3) 오늘의 학습 카드 제목 · 초등 입문 안내 제목 (붓글씨) */
+.wc-h b{
+  font-family:'BrushTitle','East Sea Dokdo',cursive; font-weight:400;
+  font-size:24px; letter-spacing:0; line-height:1.15; color:#7A4B06;
+}
+.kidlead b{
+  font-family:'BrushTitle','East Sea Dokdo',cursive; font-weight:400;
+  font-size:22px; letter-spacing:0; line-height:1.15;
+}
