@@ -5,7 +5,7 @@
      투명 PNG(brush_title_hanja.png)를 글자 자리에 겹쳐 보여 준다.
      (요소의 글자는 그대로 두고 font-size:0 으로 숨긴다 — 스크린리더·검색에는 앱 이름이 남는다)
    · 대표 제목(서랍 머리 · 오늘의 학습 카드 · 초등 입문 안내): 로컬 붓글씨 웹폰트 BrushTitle
-     (East Sea Dokdo, SIL OFL) — 외부 CDN 없음.
+     (연성 Yeon Sung, SIL OFL) — 외부 CDN 없음.
    본문·문제·보기·한자 글꼴(Yuji Syuku)·수식·숫자 글꼴은 건드리지 않는다.
    ========================================================================== */
 @font-face{
@@ -25,16 +25,16 @@
 
 /* 2) 서랍 머리 — 한자끝판왕 */
 .drawer .dhead b, .dhead b{
-  font-family:'BrushTitle','East Sea Dokdo',cursive; font-weight:400;
+  font-family:'BrushTitle','YeonSung',cursive; font-weight:400;
   font-size:24px; letter-spacing:0; line-height:1.1; color:#7A4B06;
 }
 
 /* 3) 오늘의 학습 카드 제목 · 초등 입문 안내 제목 (붓글씨) */
 .wc-h b{
-  font-family:'BrushTitle','East Sea Dokdo',cursive; font-weight:400;
+  font-family:'BrushTitle','YeonSung',cursive; font-weight:400;
   font-size:24px; letter-spacing:0; line-height:1.15; color:#7A4B06;
 }
 .kidlead b{
-  font-family:'BrushTitle','East Sea Dokdo',cursive; font-weight:400;
+  font-family:'BrushTitle','YeonSung',cursive; font-weight:400;
   font-size:22px; letter-spacing:0; line-height:1.15;
 }
