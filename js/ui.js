@@ -707,6 +707,10 @@
       '<button class="mtool" data-act="more" type="button" aria-label="더 보기" title="내 정보 — 글꼴 · 인쇄 · 도움말 · 선생님 호출">⋯</button>' +
       '</header>';
   }
+  /* 2026-12-24 홈 메뉴 6개 — 픽사 3D 아이콘 (assets/home-icons, 320px WebP) */
+  function cgIcon(name) {
+    return '<img class="cg-ico" src="assets/home-icons/' + name + '.webp" alt="" width="96" height="96" loading="lazy" decoding="async">';
+  }
   function miniRow(o) {
     var tag = o.tag || "button";
     return "<" + tag + ' class="mrow' + (o.cls ? " " + o.cls : "") + '" ' + (o.attr || "") +
@@ -769,18 +773,17 @@
     var track = (S.settings().track || "deep") === "kid" ? "🧸 초등 입문" : "📚 심화";
     var body = "";
     if (!h.lv) {
-      body = miniRow({ attr: 'data-act="mini-track"', icon: "🧸", title: "학습 트랙",
+      body = miniRow({ cls: "cg-tile", ic2: "cg-imic", attr: 'data-act="mini-track"', icon: cgIcon("hanja_track"), title: "학습 트랙",
           desc: esc(track) + " · 누르면 바꿀 수 있어요" }) +
-        miniRow({ attr: 'data-act="mini-themes"', icon: "🗂️", title: "주제별 글자",
+        miniRow({ cls: "cg-tile", ic2: "cg-imic", attr: 'data-act="mini-themes"', icon: cgIcon("hanja_themes"), title: "주제별 글자",
           desc: secs.length + "주제 · " + nChar + "자 · " + esc(capLabel()) }) +
-        '<div style="height:4px"></div>' +
-        miniRow({ attr: 'data-act="reviewstart"', icon: "🔁", title: "복습 노트",
+        miniRow({ cls: "cg-tile", ic2: "cg-imic", attr: 'data-act="reviewstart"', icon: cgIcon("hanja_review"), title: "복습 노트",
           desc: due ? "오늘 복습 " + due + "자 · 1·3·7·14일" : "오늘 복습할 글자가 없어요" }) +
-        miniRow({ attr: 'data-act="goto" data-go="#/learn"', icon: "🎴", title: "5단계 학습 루프",
+        miniRow({ cls: "cg-tile", ic2: "cg-imic", attr: 'data-act="goto" data-go="#/learn"', icon: cgIcon("hanja_loop"), title: "5단계 학습 루프",
           desc: "글자 → 조합식 → 한자어 → 이야기 → 복습" }) +
-        miniRow({ attr: 'data-act="goto" data-go="#/games"', icon: "🎮", title: "썰과 게임",
+        miniRow({ cls: "cg-tile", ic2: "cg-imic", attr: 'data-act="goto" data-go="#/games"', icon: cgIcon("hanja_games"), title: "썰과 게임",
           desc: "짝맞추기 · 조합식 · 매치 게임" }) +
-        miniRow({ attr: 'data-act="goto" data-go="#/print"', icon: "🖨️", title: "단어장 인쇄",
+        miniRow({ cls: "cg-tile", ic2: "cg-imic", attr: 'data-act="goto" data-go="#/print"', icon: cgIcon("hanja_print"), title: "단어장 인쇄",
           desc: "지금 주제 글자·한자어를 종이로" });
       return body;
     }
@@ -829,12 +832,15 @@
       "</div></div>";
   }
   function viewMini() {
+    /* 2026-12-24 첫 화면 '영어끝판왕식 파스텔' — 미니 홈일 때만 body.cg-home (다른 화면은 기존 세븐 파스텔 그대로) */
+    try { document.body.classList.add("cg-home"); } catch (e) { }
+    var _h = miniState();
     app.innerHTML = miniTop() +
       '<div class="shell minihome">' +
       miniWelcome() +
       miniGradeStep() +
       miniBar() +
-      '<div class="course-grid" id="courseGrid">' + miniHomeHTML() + "</div>" +
+      '<div class="course-grid' + (!_h.lv ? ' cg-grid' : '') + '" id="courseGrid">' + miniHomeHTML() + "</div>" +
       "</div>";
   }
 
@@ -2112,6 +2118,7 @@
 
   function route() {
     clearQuizAuto();
+    try { document.body.classList.remove("cg-home"); } catch (e) { }
     /* 누적오답 화면은 해시 없이 그 자리에 그리는 화면 — 다른 곳으로 이동하면 깨끗이 닫는다 */
     ui.review = null;
     if (ui.stopGame) { try { ui.stopGame(); } catch (e) { } ui.stopGame = null; }
