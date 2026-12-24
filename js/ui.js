@@ -829,6 +829,11 @@
             " · 한자어 " + TAX.wordsOf(r.c).length + "개",
           extra: '<span class="cg-go' + (known ? ' done' : '') + '">' + (known ? '익힘' : '시작') + '</span>' });
       }).join("") || '<div class="catemptybox"><div class="ceb-t">이 주제에는 아직 글자가 없습니다</div></div>';
+      /* 2026-12-24 — 이 주제 글자만으로 게임을 연다(다른 주제 글자가 섞이지 않는다) */
+      var gu = themeGameUnit(h.theme), gi = gameUnitInfo(gu);
+      var gbtns = (gi.combo ? '<button class="flowbtn" data-act="goto" data-go="#/game/combo?th=' + encodeURIComponent(h.theme) + '">🧩 부수 합체</button>' : '') +
+                  (gi.match ? '<button class="flowbtn" data-act="goto" data-go="#/game/match?th=' + encodeURIComponent(h.theme) + '">🀄 한자어 한짝</button>' : '');
+      if (gbtns) body += '<div class="flowrow"><span class="lab">' + esc(theme ? theme.label : "") + ' ' + gu.chars.length + '자로</span>' + gbtns + '</div>';
       return body;
     }
     return "";
@@ -1288,6 +1293,9 @@
   function viewChar(c) {
     var e = C.entry(c);
     if (!e) { app.innerHTML = topbar("글자를 찾을 수 없어요", { back: true }) + '<div class="shell"><div class="empty">없는 글자예요.</div></div>'; return; }
+    /* 2026-12-24 — 이 글자의 주제를 '지금 배운 단원'으로 기억해 게임이 그 주제 안에서만 나오게 한다 */
+    var tr = TAX.entry(c);
+    if (tr && TAX.theme(tr.th)) noteTheme(tr.th);
     var hub = C.hubChildren(c, "all");
     var parent = C.parentOf(c);
     /* 학습 동선(2026-12-07 원장님 #34565) — 마인드맵을 본 뒤 그 글자들로 바로 부수 합체 연습 */
@@ -1551,37 +1559,56 @@
       '<div class="shell"><div class="storylist">' + storyList + "</div>" +
       '<div class="row" style="margin-top:14px"><button class="btn primary grow" data-act="goto" data-go="#/game/combo">게임으로 이어가기</button></div></div>';
   }
+  /* 게임 단원 안내 화면 — 그 단원에 게임 자료가 없을 때(다른 단원으로 채우지 않는다) */
+  function gameEmptyView(ico, title, unit, why) {
+    app.innerHTML = topbar(ico + " " + title, { back: true }) +
+      '<div class="shell"><div class="empty">' + esc(unit ? unit.label : "단원") + " — " + esc(why) +
+      '<div class="row" style="margin-top:12px;justify-content:center"><button class="btn primary" data-act="goto" data-go="#/games">게임 목록</button></div></div></div>';
+  }
   function viewGames() {
+    var u = themeGameUnit(""), info = gameUnitInfo(u);
+    var go = '?th=' + encodeURIComponent(u.id);
+    var cards = "";
+    if (info.combo) cards += '<button class="gamecard" data-act="goto" data-go="#/game/combo' + go + '"><div class="ic">🧩</div><h4>부수 합체</h4><p>60초 · 부품을 골라 글자 완성</p></button>';
+    if (info.match) cards += '<button class="gamecard" data-act="goto" data-go="#/game/match' + go + '"><div class="ic">🀄</div><h4>한자어 한짝</h4><p>왼쪽 한자어 ↔ 오른쪽 뜻을 선으로 잇기</p></button>';
     app.innerHTML = topbar("⑤ 게임", { back: true }) +
       '<div class="shell home">' +
-      '<div class="sec"><div><h3>미니 게임 2종</h3><p>어휘를 손끝으로 익히는 시간</p></div></div>' +
-      '<div class="games">' +
-      '<button class="gamecard" data-act="goto" data-go="#/game/combo"><div class="ic">🧩</div><h4>부수 합체</h4><p>60초 · 부품을 골라 글자 완성</p></button>' +
-      '<button class="gamecard" data-act="goto" data-go="#/game/match"><div class="ic">🀄</div><h4>한자어 한짝</h4><p>왼쪽 한자어 ↔ 오른쪽 뜻을 선으로 잇기</p></button>' +
-      "</div>" +
+      '<div class="sec"><div><h3>지금 배운 주제 · ' + esc(u.label) + ' ' + u.chars.length + '자</h3><p>그 주제 글자·한자어로만 놀아요</p></div></div>' +
+      (cards ? '<div class="games">' + cards + "</div>"
+             : '<div class="empty">' + esc(u.label) + " 주제에는 아직 게임 자료가 없어요.<br>글자를 더 배우면 이 자리에 열립니다.</div>") +
       '<div class="sec"><div><h3>이야기 카드</h3><p>게임 사이 한 장씩</p></div>' +
       '<button class="link" data-act="goto" data-go="#/stories">모두 보기</button></div>' +
       '<button class="storycard" data-act="goto" data-go="#/stories"><span class="tag">오늘의 썰</span><h4>' + esc(C.stories()[0].title) + "</h4><p>" + esc(C.stories()[0].body.slice(0, 76)) + "…</p></button>" +
       "</div>";
   }
-  function viewGameCombo(byChar) {
-    var chars = mapChars(byChar);
-    var ce = byChar ? C.entry(byChar) : null;
-    app.innerHTML = topbar("🧩 부수 합체" + (ce ? " · " + ce.c : ""), { back: true }) +
-      '<div class="shell gamebox">' + (ce ? '<p class="gsub">' + ce.c + " 지도에서 뻗은 " + (chars.length - 1) + "글자로 연습해요</p>" : "") +
+  function viewGameCombo(query) {
+    var u = gameUnitFrom(query);
+    if (!u || !u.chars.length) { gameEmptyView("🧩", "부수 합체", u, "게임할 단원을 찾을 수 없어요."); return; }
+    /* 그 단원 글자로 만들 수 있는 문제가 없으면 다른 단원으로 넓히지 않고 안내만 한다 */
+    if (!C.comboGameRound(1, { chars: u.chars })) { gameEmptyView("🧩", "부수 합체", u, "부수 합체 문제가 없어요. 글자를 더 배우면 열립니다."); return; }
+    var title = u.kind === "map" ? u.id : u.label;
+    var sub = u.kind === "map" ? (u.id + " 지도에서 뻗은 " + (u.chars.length - 1) + "글자로 연습해요")
+                               : (u.label + " 주제 " + u.chars.length + "자로 연습해요");
+    app.innerHTML = topbar("🧩 부수 합체 · " + title, { back: true }) +
+      '<div class="shell gamebox"><p class="gsub">' + esc(sub) + "</p>" +
       '<div id="gameRoot"></div></div>';
     var root = document.getElementById("gameRoot");
     ui.stopGame = window.HanjaGames.combo(root, {
-      chars: chars,
+      chars: u.chars,
       onLeave: function () { location.hash = "#/games"; },
       onFinish: function (st) { if (st.solved.length) toast("합체한 글자 " + st.solved.length + "개!", "ok"); }
     }).stop;
   }
-  function viewGameMatch(byChar) {
-    var chars = mapChars(byChar);
-    var ce = byChar ? C.entry(byChar) : null;
-    app.innerHTML = topbar("🀄 한자어 한짝" + (ce ? " · " + ce.c : ""), { back: true }) +
-      '<div class="shell gamebox">' + (ce ? '<p class="gsub">' + ce.c + " 지도 글자가 든 한자어로 짝을 맞춰요</p>" : "") +
+  function viewGameMatch(query) {
+    var u = gameUnitFrom(query);
+    if (!u || !u.chars.length) { gameEmptyView("🀄", "한자어 한짝", u, "게임할 단원을 찾을 수 없어요."); return; }
+    var n = C.matchDeck(1, u.chars).length;
+    if (n < 2) { gameEmptyView("🀄", "한자어 한짝", u, "이 단원 글자가 든 한자어가 모자라요. 글자를 더 배우면 열립니다."); return; }
+    var title = u.kind === "map" ? u.id : u.label;
+    var sub = u.kind === "map" ? (u.id + " 지도 글자가 든 한자어로 짝을 맞춰요")
+                               : (u.label + " 주제 한자어 " + n + "개로 짝을 맞춰요");
+    app.innerHTML = topbar("🀄 한자어 한짝 · " + title, { back: true }) +
+      '<div class="shell gamebox"><p class="gsub">' + esc(sub) + "</p>" +
       '<div id="gameRoot"></div></div>';
     var root = document.getElementById("gameRoot");
     /* 한 번 더 — 새 판을 같은 자리에 다시 연다. 예전 게임의 타이머는 stop()으로 반드시 끊는다 */
@@ -1589,8 +1616,8 @@
       if (ui.stopGame) { try { ui.stopGame(); } catch (e) { } ui.stopGame = null; }
       root.innerHTML = "";
       ui.stopGame = window.HanjaGames.match(root, {
-        pairs: 6,
-        chars: chars,
+        pairs: Math.min(6, n),
+        chars: u.chars,
         onRestart: start,
         onLeave: function () { location.hash = "#/games"; }
       }).stop;
@@ -2027,6 +2054,61 @@
     C.hubChildren(c, "all").forEach(function (k) { if (out.indexOf(k.c) < 0) out.push(k.c); });
     return out;
   }
+  /* ---------- 🎮 게임 단원 — 2026-12-24 사용자 지시 ----------
+     "게임을 하면 배운(방금 학습한) 단원의 문제가 나와야 되는데 다른 단원의 게임 문제가 나온다.
+      배운 단원의 문제들 안에서 게임 문제를 만들어야 된다."
+     → 게임 문제는 지금 배운 주제(단원) 안에서만 만든다.
+       · 글자 상세의 「방금 본 N글자로」 버튼(?c=) → 그 글자 지도에서 뻗은 글자
+       · 게임 목록·쉼과 게임(?th= 또는 기본값) → 마지막으로 배운 주제(lastTheme), 없으면 다음에 배울 글자의 주제 */
+  function themeUnitChars(th) {
+    if (!th || !TAX.theme(th)) return [];
+    return TAX.list({ theme: th, cap: "all", track: "", sub: "all", group: "", show2: true, pins: {}, kind: "basic" })
+      .map(function (r) { return r.c; });
+  }
+  function currentThemeId() {
+    var s = S.settings();
+    return (s.lastTheme && TAX.theme(s.lastTheme)) ? s.lastTheme : "";
+  }
+  function nextThemeId() {
+    var list = TAX.list(taxOpts({ cap: "all", theme: "all", show2: false }));
+    var next = null;
+    for (var i = 0; i < list.length; i++) { if (!S.isLearned(list[i].c)) { next = list[i]; break; } }
+    if (!next && list.length) next = list[0];
+    if (next && next.th && TAX.theme(next.th)) return next.th;
+    var ths = TAX.themes();
+    return ths.length ? ths[0].id : "";
+  }
+  function noteTheme(th) {
+    if (!th || !TAX.theme(th)) return;
+    if (S.settings().lastTheme !== th) S.settings({ lastTheme: th });
+  }
+  function themeGameUnit(th) {
+    th = th || currentThemeId() || nextThemeId();
+    var t = TAX.theme(th);
+    return { kind: "theme", id: th, label: t ? t.label : "", chars: themeUnitChars(th) };
+  }
+  function gameUnitFrom(query) {
+    query = query || {};
+    if (query.c) {
+      var cs = mapChars(query.c);
+      if (!cs) return null;
+      var e = C.entry(query.c), row = TAX.entry(query.c);
+      if (row && TAX.theme(row.th)) noteTheme(row.th);
+      return { kind: "map", id: query.c, label: (e ? e.c : query.c) + " 지도", chars: cs };
+    }
+    if (query.th) {
+      if (!TAX.theme(query.th)) return null;
+      noteTheme(query.th);
+      return themeGameUnit(query.th);
+    }
+    return themeGameUnit("");
+  }
+  /* 그 단원에서 열 수 있는 게임 — 자료가 없으면 카드를 내지 않는다(다른 단원으로 채우지 않는다) */
+  function gameUnitInfo(u) {
+    if (!u || !u.chars || !u.chars.length) return { combo: false, match: false, words: 0 };
+    var nWords = C.matchDeck(1, u.chars).length;
+    return { combo: !!C.comboGameRound(1, { chars: u.chars }), match: nWords >= 2, words: nWords };
+  }
   /* ---------- 🧪 처음 온 학생 체험 등록 (2026-12-09 — 전 과목 체험학습 연계)
      한자끝판왕은 원래 이름을 받지 않았다. 서랍·홈 아래 `🧪 체험 등록`을 누르면
      이름·학교 한 칸 + ①②번호(학생→엄마)를 받아 수학 앱과 같은 서버(trial_login)에 등록한다.
@@ -2162,8 +2244,8 @@
         return viewHome();
       case "games": return viewGames();
       case "game":
-        if (p[1] === "combo") return viewGameCombo(query.c || "");
-        if (p[1] === "match") return viewGameMatch(query.c || "");
+        if (p[1] === "combo") return viewGameCombo(query);
+        if (p[1] === "match") return viewGameMatch(query);
         return viewGames();
       case "stories": return viewStories();
       case "dict": return viewDict(p[1] || "like", p[2] ? decodeURIComponent(p[2]) : "");
@@ -2200,7 +2282,7 @@
       case "mini-track": miniGo("track"); break;
       case "mini-themes": miniGo("themes"); break;
       case "mini-chars": miniGo("themes"); break;
-      case "mini-theme": miniGo("chars", el.getAttribute("data-th") || ""); break;
+      case "mini-theme": noteTheme(el.getAttribute("data-th") || ""); miniGo("chars", el.getAttribute("data-th") || ""); break;
       case "mini-back": {
         var mh = miniState();
         if (mh.lv === "chars") miniGo("themes");
@@ -2337,7 +2419,7 @@
       case "gradepick":
         window.scrollTo({ top: 0, behavior: "smooth" }); break;
       case "kind": S.settings({ kind: el.getAttribute("data-v") }); render({ keepScroll: true }); break;
-      case "theme": S.settings({ theme: el.getAttribute("data-v") }); render({ keepScroll: true }); break;
+      case "theme": S.settings({ theme: el.getAttribute("data-v") }); if (el.getAttribute("data-v") !== "all") noteTheme(el.getAttribute("data-v")); render({ keepScroll: true }); break;
       case "char": ui.branch = null; ui.mapPage = 0; location.hash = "#/char/" + encodeURIComponent(el.getAttribute("data-c")); break;
       case "sound": ui.branch = null; location.hash = "#/sound/" + encodeURIComponent(el.getAttribute("data-c")); break;
       case "branch": {

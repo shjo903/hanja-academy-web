@@ -736,12 +736,15 @@
     opts = opts || {};
     var rand = rng(seed == null ? 11 : seed);
     var pool = comboPool(opts.cap);
-    /* 2026-12-07 학습 동선 — 방금 본 마인드맵의 글자만으로 연습할 수 있다(#34565). */
+    /* 2026-12-07 학습 동선 — 방금 본 마인드맵의 글자만으로 연습할 수 있다(#34565).
+       2026-12-24 사용자 지시 — "게임을 하면 배운(방금 학습한) 단원의 문제가 나와야 되는데
+       다른 단원의 게임 문제가 나온다. 배운 단원의 문제들 안에서 게임 문제를 만들어야 된다."
+       → 글자 목록(chars)을 주면 그 글자 안에서만 문제를 낸다. 없으면 다른 단원으로 넓히지 않고 null. */
+    var want = null;
     if (opts.chars && opts.chars.length) {
-      var want = {};
+      want = {};
       opts.chars.forEach(function (c) { want[c] = 1; });
-      var sub = pool.filter(function (d) { return want[d.c]; });
-      if (sub.length) pool = sub;
+      pool = pool.filter(function (d) { return want[d.c]; });
     }
     if (!pool.length) return null;
     var target = pool[Math.floor(rand() * pool.length)];
@@ -749,7 +752,13 @@
     var decoys = ALL.filter(function (e) {
       return need.indexOf(e.c) < 0 && e.kind === "basic";
     });
-    decoys = shuffle(decoys, rand).slice(0, Math.max(3, 7 - need.length));
+    /* 방해 부품도 그 단원 글자에서 먼저 고른다 — 모자랄 때만 다른 글자로 채운다 */
+    var wantN = Math.max(3, 7 - need.length);
+    if (want) {
+      var inUnit = decoys.filter(function (e) { return want[e.c]; });
+      if (inUnit.length >= wantN) decoys = inUnit;
+    }
+    decoys = shuffle(decoys, rand).slice(0, wantN);
     var tiles = shuffle(need.map(function (c) { return { c: c, ok: true }; })
       .concat(decoys.map(function (e) { return { c: e.c, ok: false }; })), rand);
     return {
@@ -807,11 +816,12 @@
      chars 를 주면 그 글자가 든 한자어만으로 덱을 만든다(마인드맵 → 한자어 한짝 동선, 2026-12-07). */
   function matchDeck(seed, chars) {
     var list = WORD_LIST;
+    /* 2026-12-24 사용자 지시 — 글자 목록(chars)을 주면 그 글자가 든 한자어만으로 덱을 만든다.
+       모자라도 다른 단원·전체 한자어로 넓히지 않는다(게임 화면이 모자라다고 안내한다). */
     if (chars && chars.length) {
       var set = {};
       chars.forEach(function (c) { set[c] = 1; });
-      var sub = WORD_LIST.filter(function (w) { return w.keys.some(function (c) { return set[c]; }); });
-      if (sub.length >= 6) list = sub;
+      list = WORD_LIST.filter(function (w) { return w.keys.some(function (c) { return set[c]; }); });
     }
     return shuffle(list, rng(seed == null ? 23 : seed)).map(function (w) {
       return { hanja: w.hanja, read: w.read, mean: w.mean, parts: splitWord(w.hanja) };

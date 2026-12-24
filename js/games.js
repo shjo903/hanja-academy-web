@@ -366,7 +366,7 @@
       afterTimer = setTimeout(function () {
         if (st.done) return;
         drawBoard(st.boardNo);
-        st.msg = "새 6쌍 · " + st.chars + "자 → " + (st.boardMs / 1000).toFixed(1) + "초";
+        st.msg = "새 " + st.left.length + "쌍 · " + st.chars + "자 → " + (st.boardMs / 1000).toFixed(1) + "초";
         paint();
       }, 760);
     }

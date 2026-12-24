@@ -54,7 +54,7 @@
       streak: 0,
       lastDay: "",
       settings: {
-        cap: "all", theme: "all", kind: "basic", role: "all", grade: "", semester: "", carryGrade: false,
+        cap: "all", theme: "all", kind: "basic", role: "all", grade: "", semester: "", carryGrade: false, lastTheme: "",
         /* 2026-12-08 3대 분류 개편 — 트랙·대분류·소분류·2급·원장님 핀·글꼴 */
         track: "deep", group: "nature", sub: "all", show2: false, pins: {}, font: "serif",
         /* 2026-12-09 체험 등록 — 이름·학교(선생님 화면 [등록]에 이어짐) */
@@ -291,7 +291,7 @@
   function settings(patch) {
     var s = load();
     if (patch) {
-      ["cap", "theme", "kind", "role", "grade", "semester", "track", "group", "sub", "font", "name", "school"].forEach(function (k) {
+      ["cap", "theme", "kind", "role", "grade", "semester", "track", "group", "sub", "font", "name", "school", "lastTheme"].forEach(function (k) {
         if (Object.prototype.hasOwnProperty.call(patch, k)) s.settings[k] = patch[k];
       });
       if (Object.prototype.hasOwnProperty.call(patch, "carryGrade")) s.settings.carryGrade = !!patch.carryGrade;

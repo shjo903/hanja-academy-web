@@ -50,7 +50,7 @@ ok("7 ui.js — 주제(01…)·트랙(01·02) 번호 박스 · 오른쪽 알약"
    "icon: \"01\", ic2: \"ucno\"" in js and "extra: '<span class=\"cg-go'" in js)
 ok("8 글자 목록 알약 — 익힘/시작 (S.isLearned)", "S.isLearned(r.c)" in js and "'익힘' : '시작'" in js)
 ok("9 주제 알약 — 학습한 글자 비율 N% / 완료", "var pct = total ? Math.round(learned * 100 / total) : 0;" in js)
-ok("10 캐시버스터 갱신", "assets/pastel.css?v=20261224uc" in idx and "js/ui.js?v=20261224uc" in idx)
+ok("10 캐시버스터 갱신", "assets/pastel.css?v=20261224uc" in idx and "js/ui.js?v=20261224ud" in idx)
 
 print("\n=== 단원 카드 영어식 통일 : %s ===" % ("전부 통과" if not fails else "실패 %d" % len(fails)))
 sys.exit(0 if not fails else 1)

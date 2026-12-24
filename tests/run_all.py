@@ -36,6 +36,8 @@ if __name__ == "__main__":
     font = subprocess.run([sys.executable, os.path.join(HERE, "test_font.py")], cwd=HERE)
     # 단원 카드 영어끝판왕식 통일(2026-12-24) — 주제·글자·트랙 목록 카드
     unit_card = subprocess.run([sys.executable, os.path.join(HERE, "test_unit_card_20261224.py")], cwd=HERE)
+    # 게임 문항 출처 전수 검사(2026-12-24) — 전 주제·전 지도 글자
+    unit_src = subprocess.run([sys.executable, os.path.join(HERE, "test_game_unit_source_20261224.py")], cwd=HERE)
     sys.exit(0 if result.wasSuccessful() and extra.returncode == 0 and trial.returncode == 0
              and seven.returncode == 0 and game3d.returncode == 0 and font.returncode == 0
-             and unit_card.returncode == 0 else 1)
+             and unit_card.returncode == 0 and unit_src.returncode == 0 else 1)

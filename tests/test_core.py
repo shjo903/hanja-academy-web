@@ -459,9 +459,9 @@ class StoreTest(unittest.TestCase):
             got.add(r["target"])
         self.assertTrue(got <= set(chars), "지도 글자만 나온다: %s" % (got - set(chars)))
         self.assertGreaterEqual(len(got), 4, "여러 글자가 나온다")
-        # 지도에 없는 글자만 주면 전체 풀로 돌아간다(게임이 비지 않게)
+        # 2026-12-24 사용자 지시 — 그 단원 글자만! 지도/단원에 없는 글자만 주면 다른 단원으로 넓히지 않고 null
         r = j(self.ctx, "HanjaCore.comboGameRound(5,{chars:['없는글자']})")
-        self.assertIsNotNone(r)
+        self.assertIsNone(r)
 
     def test_match_deck_by_char(self):
         """한자어 한짝도 그 지도 글자가 든 한자어로만 덱을 만든다."""
@@ -471,9 +471,9 @@ class StoreTest(unittest.TestCase):
         for h in deck:
             parts = j(self.ctx, "HanjaCore.splitWord('%s').map(function(p){return p.c})" % h)
             self.assertTrue(any(p in chars for p in parts), "%s가 지도 글자를 쓰지 않는다" % h)
-        # 지도 글자 한자어가 6개 미만이면 전체 덱으로 물러난다
+        # 2026-12-24 사용자 지시 — 그 단원 글자가 든 한자어만. 모자라도 전체 한자어로 넓히지 않는다
         deck2 = j(self.ctx, "HanjaCore.matchDeck(7, ['宀'])")
-        self.assertGreater(len(deck2), 6)
+        self.assertEqual(deck2, [], "宀이 든 한자어가 없으면 빈 덱(다른 단원 한자어로 채우지 않는다)")
 
 
 
