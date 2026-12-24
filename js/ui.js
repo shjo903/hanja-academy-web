@@ -763,6 +763,8 @@
       "</div></div></div>";
   }
   /* ③ 홈 뿌리 */
+  /* 2026-12-24 — 영어끝판왕 단원 카드식 목록: 연한 번호 박스(01·02…) + 오른쪽 알약(시작/N%/완료) */
+  function ucPad2(n) { n = Math.max(0, Math.round(Number(n) || 0)); return (n < 10 ? "0" : "") + n; }
   function miniHomeHTML() {
     var h = miniState();
     var o = taxOpts({ cap: "all" });
@@ -788,19 +790,30 @@
       return body;
     }
     if (h.lv === "track") {
-      body = miniRow({ cls: (S.settings().track || "deep") === "kid" ? "" : "off", attr: 'data-act="track" data-v="kid"',
-          icon: "🧸", title: "초등 입문",
-          desc: "그림으로 만나는 기본 글자" }) +
-        miniRow({ cls: (S.settings().track || "deep") === "deep" ? "" : "off", attr: 'data-act="track" data-v="deep"',
-          icon: "📚", title: "심화",
-          desc: "주제별 3급까지 · 한자어까지" });
+      var curTrack = (S.settings().track || "deep");
+      body = miniRow({ cls: curTrack === "kid" ? "" : "off", attr: 'data-act="track" data-v="kid"',
+          icon: "01", ic2: "ucno", title: "초등 입문",
+          desc: "그림으로 만나는 기본 글자",
+          extra: '<span class="cg-go' + (curTrack === "kid" ? ' done' : '') + '">' + (curTrack === "kid" ? '사용 중' : '고르기') + '</span>' }) +
+        miniRow({ cls: curTrack === "deep" ? "" : "off", attr: 'data-act="track" data-v="deep"',
+          icon: "02", ic2: "ucno", title: "심화",
+          desc: "주제별 3급까지 · 한자어까지",
+          extra: '<span class="cg-go' + (curTrack === "deep" ? ' done' : '') + '">' + (curTrack === "deep" ? '사용 중' : '고르기') + '</span>' });
       return body;
     }
     if (h.lv === "themes") {
-      body = secs.map(function (sc) {
+      body = secs.map(function (sc, si) {
         var t = sc.theme;
-        return miniRow({ attr: 'data-act="mini-theme" data-th="' + esc(t.id) + '"', icon: t.icon || "🗂️",
-          title: esc(t.label), desc: sc.chars.length + "자 · " + esc(TAX.group(t.g) ? TAX.group(t.g).label : "") });
+        var learned = 0;
+        (sc.chars || []).forEach(function (ch) { if (S.isLearned(ch.c)) learned += 1; });
+        var total = (sc.chars || []).length;
+        var pct = total ? Math.round(learned * 100 / total) : 0;
+        var go = (total && learned >= total) ? { text: "완료", done: true }
+          : (learned > 0 ? { text: pct + "%", done: false } : { text: "시작", done: false });
+        return miniRow({ attr: 'data-act="mini-theme" data-th="' + esc(t.id) + '"',
+          icon: esc(ucPad2(si + 1)), ic2: "ucno",
+          title: esc(t.label), desc: sc.chars.length + "자 · " + esc(TAX.group(t.g) ? TAX.group(t.g).label : ""),
+          extra: '<span class="cg-go' + (go.done ? ' done' : '') + '">' + go.text + '</span>' });
       }).join("") || '<div class="catemptybox"><div class="ceb-t">이 급수에는 아직 글자가 없습니다</div></div>';
       return body;
     }
@@ -808,11 +821,13 @@
       var theme = TAX.theme(h.theme);
       var rows = (theme ? TAX.list(taxOpts({ theme: h.theme, cap: capValue() })) : []);
       body = rows.map(function (r) {
+        var known = S.isLearned(r.c);
         return miniRow({ attr: 'data-act="char" data-c="' + esc(r.c) + '" data-th="' + esc(r.th) + '"',
           icon: esc(r.c), ic2: "badge charbadge",
           title: esc(r.h + " " + r.e) + " · " + esc(r.c),
           desc: esc(TAX.gradeText(r.g)) + " · " + (Number(r.s) === 2 ? "확장" : "기본") +
-            " · 한자어 " + TAX.wordsOf(r.c).length + "개" });
+            " · 한자어 " + TAX.wordsOf(r.c).length + "개",
+          extra: '<span class="cg-go' + (known ? ' done' : '') + '">' + (known ? '익힘' : '시작') + '</span>' });
       }).join("") || '<div class="catemptybox"><div class="ceb-t">이 주제에는 아직 글자가 없습니다</div></div>';
       return body;
     }

@@ -199,28 +199,64 @@ body.cg-home #courseGrid.cg-grid > .mrow.cg-tile .md {
   body.cg-home #courseGrid.cg-grid > .mrow.cg-tile .md { font-size: 17.5px; }
 }
 
-/* ══════════════════════════ 5. 메뉴 안쪽 목록 (주제 → 글자 고르기) ══════════════════════════ */
+/* ══════════════════════════ 5. 메뉴 안쪽 목록 (주제 → 글자 고르기) — 영어끝판왕 단원 카드 그대로 ══════════════════════════
+   2026-12-24 원장님: "카드 디자인은 영어가 좋네 수학과 다른 과목들 영어처럼 바꿔줘"
+   기준: work/english-academy-web/assets/grammar.css .gg-chap (천일문 문법 단원 카드)
+   · 왼쪽 쪽빛(블루베리) 세로 띠(둥근 모서리에 자연스럽게 곡선 마감 border-radius: 4px 18px 18px 18px)
+   · 연한 번호 박스(01·02… / 글자 목록은 그 글자) · 진한 제목 + 부제 · 오른쪽 알약(시작 / N% / 완료) */
 body.cg-home #courseGrid:not(.cg-grid) > .mrow {
-  background: linear-gradient(180deg, #FFFFFF 0%, #F5F6FF 100%) !important;
-  border: 2px solid #E3E6FB !important;
-  border-radius: 22px !important;
-  box-shadow: var(--ps-hi), 0 4px 0 #E8EBFD, 0 10px 20px rgba(76, 110, 245, .07) !important;
-  padding: 12px 14px !important;
+  position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0;
+  text-align: left; cursor: pointer;
+  background: #FFFFFF !important;
+  border: 0 !important;
+  border-left: 5px solid #4C6EF5 !important;
+  border-radius: 4px 18px 18px 18px !important;
+  box-shadow: 0 6px 16px rgba(76, 110, 245, .07) !important;
+  padding: 13px 13px 13px 14px !important;
+  transition: transform .12s ease, box-shadow .12s ease;
 }
-body.cg-home #courseGrid:not(.cg-grid) > .mrow:hover { border-color: #C9D1FF !important; }
+body.cg-home #courseGrid:not(.cg-grid) > .mrow:active { transform: scale(.99); }
+@media (hover: hover) {
+  body.cg-home #courseGrid:not(.cg-grid) > .mrow:hover { box-shadow: 0 8px 20px rgba(76, 110, 245, .11) !important; }
+}
 body.cg-home #courseGrid:not(.cg-grid) > .mrow .ic {
-  width: 42px; height: 42px; border-radius: 15px; font-size: 19px;
-  background: linear-gradient(155deg, #A5B4FC 0%, #6366F1 100%) !important;
-  color: #FFFFFF !important; border: 0 !important;
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .50), 0 3px 0 #3730A3, 0 6px 12px rgba(49, 46, 129, .22) !important;
+  flex: 0 0 auto; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center;
+  background: #ECEFFF !important; color: #3450C8 !important;
+  border: 0 !important; box-shadow: none !important;
+  font-size: 15px; font-weight: 900; line-height: 1; letter-spacing: 0; overflow: hidden;
 }
+/* 글자 목록 — 번호 박스 자리에 그 글자(한자 글꼴) */
 body.cg-home #courseGrid:not(.cg-grid) > .mrow .ic.badge {
-  background: #FFFFFF !important; color: var(--ps-ink) !important;
-  font-family: var(--hanja-font, inherit); font-size: 21px;
-  border: 1.5px solid #D6DBFF !important;
+  background: #ECEFFF !important; color: #3450C8 !important;
+  font-family: var(--hanja-font, inherit); font-size: 22px;
+  border: 0 !important; box-shadow: none !important;
 }
-body.cg-home #courseGrid:not(.cg-grid) > .mrow .mt b { color: var(--ps-ink) !important; }
-body.cg-home #courseGrid:not(.cg-grid) > .mrow .md { color: var(--ps-sub) !important; }
+body.cg-home #courseGrid:not(.cg-grid) > .mrow .mt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+body.cg-home #courseGrid:not(.cg-grid) > .mrow .mt b {
+  display: block; font-size: 16.5px; font-weight: 900; letter-spacing: -.025em; line-height: 1.28;
+  color: var(--ps-ink) !important;
+  white-space: normal; word-break: keep-all; overflow-wrap: anywhere; overflow: visible; text-overflow: clip;
+}
+body.cg-home #courseGrid:not(.cg-grid) > .mrow .md {
+  display: block; font-size: 12.5px; font-weight: 800; line-height: 1.35; margin: 0;
+  color: var(--ps-sub) !important;
+  white-space: normal; word-break: keep-all; overflow-wrap: anywhere; overflow: visible; text-overflow: clip;
+}
+/* 오른쪽 알약 — 시작 / N% / 완료·익힘·사용 중(초록) */
+body.cg-home #courseGrid .cg-go {
+  flex: 0 0 auto; align-self: center; white-space: nowrap;
+  font-size: 12.5px; font-weight: 900; letter-spacing: -.01em;
+  color: #3450C8; background: #ECEFFF;
+  border-radius: 999px; padding: 6px 10px;
+}
+body.cg-home #courseGrid .cg-go.done { background: #EFF8EC; color: #2B7A3D; }
+@media (min-width: 700px) {
+  body.cg-home #courseGrid:not(.cg-grid) > .mrow { padding: 15px 18px 15px 16px !important; }
+  body.cg-home #courseGrid:not(.cg-grid) > .mrow .ic { width: 46px; height: 46px; font-size: 16px; }
+  body.cg-home #courseGrid:not(.cg-grid) > .mrow .ic.badge { font-size: 24px; }
+  body.cg-home #courseGrid:not(.cg-grid) > .mrow .mt b { font-size: 18.5px; }
+  body.cg-home #courseGrid:not(.cg-grid) > .mrow .md { font-size: 13.5px; }
+}
 body.cg-home .catemptybox {
   background: #FFFFFF !important; border: 2px solid #E3E6FB !important; border-radius: 22px; color: var(--ps-ink);
   box-shadow: var(--ps-hi), 0 4px 0 #E8EBFD, 0 10px 20px rgba(76, 110, 245, .07);
