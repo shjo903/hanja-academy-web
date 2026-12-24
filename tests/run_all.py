@@ -34,5 +34,8 @@ if __name__ == "__main__":
     game3d = subprocess.run([sys.executable, os.path.join(HERE, "test_game3d.py")], cwd=HERE)
     # 한자 글꼴 Yuji Syuku(2026-12-17) — 화면마다 한자 요소가 모두 이 글꼴인지
     font = subprocess.run([sys.executable, os.path.join(HERE, "test_font.py")], cwd=HERE)
+    # 단원 카드 영어끝판왕식 통일(2026-12-24) — 주제·글자·트랙 목록 카드
+    unit_card = subprocess.run([sys.executable, os.path.join(HERE, "test_unit_card_20261224.py")], cwd=HERE)
     sys.exit(0 if result.wasSuccessful() and extra.returncode == 0 and trial.returncode == 0
-             and seven.returncode == 0 and game3d.returncode == 0 and font.returncode == 0 else 1)
+             and seven.returncode == 0 and game3d.returncode == 0 and font.returncode == 0
+             and unit_card.returncode == 0 else 1)
